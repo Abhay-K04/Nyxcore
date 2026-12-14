@@ -201,12 +201,15 @@ def _wait_for_server(port: int, timeout: float = 10.0) -> bool:
     return False
 
 
-def run_web_studio(background: bool = False):
-    """Launch the NYXCORE Studio: native WebView2 window (or browser app-mode fallback), tray and engine."""
+def run_web_studio(background: bool = False, ui: str = "auto"):
+    """Launch NYXCORE: engine, local API, tray, and the Studio window.
+
+    The Studio is the native WinUI 3 app when it is installed or built (ui "winui"),
+    else the WebView2 window (ui "webview"), else Edge/Chrome in app mode."""
     import ctypes
     import urllib.error
     import urllib.request
-    from omenglow import native_window
+    from omenglow import native_window, winui_studio
 
     try:
         # Register AppUserModelID so Windows Taskbar pins and displays NYXCORE's custom icon
@@ -216,7 +219,11 @@ def run_web_studio(background: bool = False):
         pass
 
     port = 54321
-    use_native = native_window.is_available()
+    ui = (ui or os.environ.get("NYXCORE_UI") or "auto").lower()
+    use_winui = ui in ("auto", "winui") and winui_studio.is_available()
+    if ui == "winui" and not use_winui:
+        print("[WARN] The WinUI Studio isn't built (build/studio/NyxcoreStudio.exe). Using the WebView2 window.")
+    use_native = use_winui or (ui != "browser" and native_window.is_available())
     browser_bin = None if use_native else find_chromium_browser()
     if not use_native and not browser_bin and not background:
         print("[WARN] Neither WebView2 (pywebview) nor Edge/Chrome found, launching legacy GUI...")
@@ -246,7 +253,7 @@ def run_web_studio(background: bool = False):
     except Exception:
         pass
 
-    from omenglow.web.server import start_server, stop_server, app_state, handover, engine, profiles_mgr, state_mgr, apply_effect_by_name, profile_slots
+    from omenglow.web.server import start_server, stop_server, app_state, handover, engine, profiles_mgr, state_mgr, apply_effect_by_name, profile_slots, API_TOKEN
     from omenglow.effects.engine import EffectType, parse_effect_type
     from omenglow.tray import OmenSystemTray
 
@@ -268,7 +275,16 @@ def run_web_studio(background: bool = False):
     _wait_for_server(port)
 
     studio = None
-    if use_native:
+    if use_winui:
+        studio = winui_studio.WinUIStudio(
+            exe_path=winui_studio.find_studio_exe(),
+            port=port,
+            token=API_TOKEN,
+            should_exit=lambda: app_state.should_exit,
+            request_exit=lambda: setattr(app_state, "should_exit", True),
+            close_to_tray=lambda: bool(state_mgr.state.get("close_to_tray", True)),
+        )
+    elif use_native:
         studio = native_window.StudioWindow(
             url=f"http://127.0.0.1:{port}/",
             should_exit=lambda: app_state.should_exit,
@@ -420,6 +436,8 @@ def main():
     parser.add_argument("--profile", type=str, help="Apply a saved profile by name")
     parser.add_argument("--legacy-ui", action="store_true", help="Launch older CustomTkinter GUI instead of modern Web Studio")
     parser.add_argument("--background", action="store_true", help="Run silently in the background (tray & engine only, Studio window starts hidden)")
+    parser.add_argument("--ui", choices=["auto", "winui", "webview", "browser"], default=None,
+                        help="Studio window: native WinUI app, WebView2 window or browser app mode (default: auto)")
 
     args = parser.parse_args()
 
@@ -447,7 +465,7 @@ def main():
     elif args.legacy_ui:
         run_legacy_gui()
     else:
-        run_web_studio(background=args.background)
+        run_web_studio(background=args.background, ui=args.ui)
 
 
 if __name__ == "__main__":
