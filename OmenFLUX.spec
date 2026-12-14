@@ -20,7 +20,6 @@ a = Analysis(
         'PIL',
         'PIL.Image',
         'flask',
-        'flask_cors',
         'jinja2',
         'werkzeug',
         'winreg',

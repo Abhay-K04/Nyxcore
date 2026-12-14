@@ -180,6 +180,7 @@ def launch_studio_window(browser_bin: str, port: int = 54321):
 def run_web_studio(background: bool = False):
     """Launch the modern, GPU-accelerated Cyber-Stealth RGB Studio."""
     import ctypes
+    import urllib.error
     import urllib.request
     try:
         # Register AppUserModelID so Windows Taskbar pins and displays OmenFLUX's custom icon
@@ -198,7 +199,12 @@ def run_web_studio(background: bool = False):
 
     # Check if OmenFLUX is already running in background; if so, open window (unless --background) and exit
     try:
-        urllib.request.urlopen(f"http://127.0.0.1:{port}/api/status", timeout=0.6)
+        try:
+            urllib.request.urlopen(f"http://127.0.0.1:{port}/api/status", timeout=0.6)
+        except urllib.error.HTTPError:
+            # The API now requires a per-launch token, so a 401 here still means
+            # an OmenFLUX instance is up and answering.
+            pass
         if not background and browser_bin:
             print("[INFO] OmenFLUX is already running in the background. Opening Studio window...")
             if not maximize_studio_window():

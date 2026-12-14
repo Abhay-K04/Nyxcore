@@ -5,6 +5,25 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>OmenFLUX — OMEN 16 RGB Studio</title>
     <link rel="icon" type="image/png" href="/static/assets/omenglow.png">
+    <meta name="omenflux-token" content="{{ api_token }}">
+    <script>
+        // Attach the per-launch API token to every same-origin /api call.
+        (function () {
+            const token = document.querySelector('meta[name="omenflux-token"]').content;
+            window.OMENFLUX_TOKEN = token;
+            const nativeFetch = window.fetch.bind(window);
+            window.fetch = function (input, init) {
+                const url = new URL(typeof input === "string" ? input : input.url, location.href);
+                if (url.origin === location.origin && url.pathname.startsWith("/api/")) {
+                    init = Object.assign({}, init);
+                    const headers = new Headers(init.headers || (typeof input === "string" ? undefined : input.headers));
+                    headers.set("X-OmenFlux-Token", token);
+                    init.headers = headers;
+                }
+                return nativeFetch(input, init);
+            };
+        })();
+    </script>
     
     <!-- Google Fonts for Futuristic Gaming Aesthetic -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
