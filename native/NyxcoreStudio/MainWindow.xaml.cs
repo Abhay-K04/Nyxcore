@@ -86,7 +86,61 @@ public sealed partial class MainWindow : Window
         Perf.Start(_ui);
         ConnectStream();
         _ = FetchStatus();
-        _ = LoadLibrary();
+        _ = StartupLoadAndWarmUp();
+    }
+
+    /// <summary>Load the Library, then lay out and render whichever tab is hidden once, off screen, so the
+    /// first switch between Studio and Library doesn't stall. Layout alone isn't enough: most of that
+    /// first-switch stall (~0.8 s for the Studio tab) is its first render, not its layout.</summary>
+    private async Task StartupLoadAndWarmUp()
+    {
+        await LoadLibrary();
+        await Task.Delay(400);  // let the first frames of the visible tab render first
+        _ui.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, WarmUpHiddenView);
+    }
+
+    private bool _warmedUp;
+
+    private void WarmUpHiddenView()
+    {
+        if (_warmedUp) return;
+        _warmedUp = true;
+        try
+        {
+            bool library = _view == "library";
+            var hidden = library ? (FrameworkElement)StudioView : LibraryView;
+            if (hidden.Visibility == Visibility.Visible) return;
+            if (!library) RenderLibrary();
+            // Render it for real for a few frames, at full opacity so nothing in it can be skipped,
+            // but moved far outside the window and hidden from clicks and screen readers.
+            var shift = new TranslateTransform { X = -100000 };
+            var oldTransform = hidden.RenderTransform;
+            hidden.RenderTransform = shift;
+            hidden.IsHitTestVisible = false;
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(hidden, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+            hidden.Visibility = Visibility.Visible;
+            using (Perf.Measure("WarmUpLayout")) hidden.UpdateLayout();
+            Perf.MeasureUntilIdle(_ui, "WarmUpIdle");
+
+            int frames = 0;
+            void Restore()
+            {
+                // Leave it hidden again unless the user switched tabs meanwhile (SetView owns Visibility then).
+                if (_view == (library ? "library" : "studio")) hidden.Visibility = Visibility.Collapsed;
+                hidden.RenderTransform = oldTransform;
+                hidden.IsHitTestVisible = true;
+                hidden.ClearValue(Microsoft.UI.Xaml.Automation.AutomationProperties.AccessibilityViewProperty);
+            }
+            void OnFrame(object? s, object e)
+            {
+                // A couple of frames: the first builds the visuals, the next ones settle text and images.
+                if (++frames < 3 && _view == (library ? "library" : "studio")) return;
+                Microsoft.UI.Xaml.Media.CompositionTarget.Rendering -= OnFrame;
+                Restore();
+            }
+            Microsoft.UI.Xaml.Media.CompositionTarget.Rendering += OnFrame;
+        }
+        catch (Exception e) { Log.Error("WarmUpHiddenView", e); }
     }
 
     // =================================================================== window
@@ -490,6 +544,8 @@ public sealed partial class MainWindow : Window
 
     private void SetView(string view)
     {
+        using var perfScope = Perf.Measure("SetView:" + view);
+        Perf.MeasureUntilIdle(_ui, "SetViewIdle:" + view);
         _view = view;
         bool library = view == "library";
         StudioView.Visibility = library ? Visibility.Collapsed : Visibility.Visible;
