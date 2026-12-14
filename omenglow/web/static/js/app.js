@@ -196,7 +196,7 @@ function initApp() {
     updateNativeUi();
     window.addEventListener("pywebviewready", updateNativeUi);
 
-    connectSseStream();
+    if (!document.hidden) connectSseStream();
     fetchStatus();
 }
 
@@ -618,8 +618,15 @@ async function releaseToOls() {
 // Real-time SSE Stream
 // -------------------------------------------------------------
 
+// The live preview stream is dropped while the window is hidden or minimized (no frames to
+// draw, so no CPU spent on them) and reopened when it is shown; the reconnect's "init"
+// message brings the UI back in sync.
+let sseStream = null;
+
 function connectSseStream() {
+    if (sseStream) return;
     const sse = new EventSource("/api/stream?token=" + encodeURIComponent(window.OMENFLUX_TOKEN || ""));
+    sseStream = sse;
 
     sse.onmessage = (event) => {
         try {
@@ -641,6 +648,17 @@ function connectSseStream() {
         console.warn("SSE reconnecting...");
     };
 }
+
+function disconnectSseStream() {
+    if (!sseStream) return;
+    sseStream.close();
+    sseStream = null;
+}
+
+document.addEventListener("visibilitychange", () => {
+    if (document.hidden) disconnectSseStream();
+    else connectSseStream();
+});
 
 // -------------------------------------------------------------
 // Zone Selection & Colour Handling

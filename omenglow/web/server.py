@@ -182,6 +182,8 @@ def apply_effect_by_name(name: str) -> None:
 
 
 def broadcast_sse(data: dict):
+    if not sse_subscribers:
+        return  # window closed/hidden: nobody to send to (new clients get a fresh "init" payload)
     payload = f"data: {json.dumps(data)}\n\n"
     with sse_lock:
         dead = []
