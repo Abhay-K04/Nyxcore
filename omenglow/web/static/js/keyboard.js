@@ -160,6 +160,8 @@ class OmenKeyboardWidget {
         // Keyboard Chassis Wrapper
         const chassis = document.createElement("div");
         chassis.className = "keyboard-chassis";
+        // Visual preview: the zone buttons above it are the accessible way to pick zones.
+        chassis.setAttribute("aria-hidden", "true");
 
         // Ambient Underglow Surface Glow Behind Chassis
         this.underglowLayer = document.createElement("div");

@@ -177,11 +177,35 @@ def launch_studio_window(browser_bin: str, port: int = 54321):
         return None
 
 
+def _resource_path(*parts: str) -> str:
+    """Path of a bundled resource, both from source and inside a PyInstaller build."""
+    base_dir = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(base_dir, *parts)
+
+
+def _wait_for_server(port: int, timeout: float = 10.0) -> bool:
+    """Wait until the local API answers (any HTTP status counts: /api needs a token)."""
+    import urllib.error
+    import urllib.request
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        try:
+            urllib.request.urlopen(f"http://127.0.0.1:{port}/api/status", timeout=0.5)
+            return True
+        except urllib.error.HTTPError:
+            return True
+        except Exception:
+            time.sleep(0.1)
+    return False
+
+
 def run_web_studio(background: bool = False):
-    """Launch the modern, GPU-accelerated Cyber-Stealth RGB Studio."""
+    """Launch the OmenFLUX Studio: native WebView2 window (or browser app-mode fallback), tray and engine."""
     import ctypes
     import urllib.error
     import urllib.request
+    from omenglow import native_window
+
     try:
         # Register AppUserModelID so Windows Taskbar pins and displays OmenFLUX's custom icon
         myappid = "omenflux.keyboard.rgb.studio.v1"
@@ -189,26 +213,33 @@ def run_web_studio(background: bool = False):
     except Exception:
         pass
 
-    browser_bin = find_chromium_browser()
-    if not browser_bin and not background:
-        print("[WARN] No Chromium browser (Edge/Chrome) detected, launching legacy GUI...")
+    port = 54321
+    use_native = native_window.is_available()
+    browser_bin = None if use_native else find_chromium_browser()
+    if not use_native and not browser_bin and not background:
+        print("[WARN] Neither WebView2 (pywebview) nor Edge/Chrome found, launching legacy GUI...")
         run_legacy_gui()
         return
 
-    port = 54321
+    # Already running? A native instance is asked to show its window through a named event.
+    if native_window.signal_running_instance(show=not background):
+        print("[INFO] OmenFLUX is already running. Showing its Studio window...")
+        return
 
-    # Check if OmenFLUX is already running in background; if so, open window (unless --background) and exit
+    # Fallback check for an older, browser-based instance that is already serving the API.
     try:
         try:
             urllib.request.urlopen(f"http://127.0.0.1:{port}/api/status", timeout=0.6)
         except urllib.error.HTTPError:
-            # The API now requires a per-launch token, so a 401 here still means
+            # The API requires a per-launch token, so a 401 here still means
             # an OmenFLUX instance is up and answering.
             pass
-        if not background and browser_bin:
+        if not background:
             print("[INFO] OmenFLUX is already running in the background. Opening Studio window...")
-            if not maximize_studio_window():
-                launch_studio_window(browser_bin, port)
+            if not maximize_studio_window() and not use_native:
+                b_bin = browser_bin or find_chromium_browser()
+                if b_bin:
+                    launch_studio_window(b_bin, port)
         return
     except Exception:
         pass
@@ -232,10 +263,24 @@ def run_web_studio(background: bool = False):
 
     server_thread = threading.Thread(target=run_server_safe, daemon=True)
     server_thread.start()
-    time.sleep(0.8)
+    _wait_for_server(port)
+
+    studio = None
+    if use_native:
+        studio = native_window.StudioWindow(
+            url=f"http://127.0.0.1:{port}/",
+            should_exit=lambda: app_state.should_exit,
+            request_exit=lambda: setattr(app_state, "should_exit", True),
+            close_to_tray=lambda: bool(state_mgr.state.get("close_to_tray", True)),
+            icon_path=_resource_path("omenglow", "assets", "omenglow.ico"),
+            storage_path=os.path.expandvars(r"%LOCALAPPDATA%\OmenFLUX\WebView2"),
+        )
 
     # Tray action callbacks
     def on_open_studio():
+        if studio:
+            studio.show()
+            return
         if not maximize_studio_window():
             b_bin = browser_bin or find_chromium_browser()
             if b_bin:
@@ -283,14 +328,28 @@ def run_web_studio(background: bool = False):
     )
     tray.start()
 
-    # Launch initial browser window ONLY if not running in silent background mode
-    if not background and browser_bin:
-        launch_studio_window(browser_bin, port)
-
-    # Main thread keeps background engine running until explicit exit
     try:
-        while not app_state.should_exit:
-            time.sleep(1.0)
+        if studio:
+            # Native window: the GUI loop owns the main thread until the app quits.
+            try:
+                studio.run(start_hidden=background)
+            except Exception:
+                # e.g. the WebView2 runtime or pythonnet is missing: log it and fall back to the browser window.
+                import traceback
+                appdata = os.getenv("APPDATA") or os.path.expanduser("~")
+                log_dir = os.path.join(appdata, "OmenFLUX")
+                os.makedirs(log_dir, exist_ok=True)
+                with open(os.path.join(log_dir, "native_window_error.log"), "a", encoding="utf-8") as f:
+                    f.write(f"\n--- NATIVE WINDOW ERROR AT {time.ctime()} ---\n")
+                    traceback.print_exc(file=f)
+                studio = None
+                browser_bin = find_chromium_browser()
+        if not studio:
+            # Browser fallback: open an app-mode window unless running silently in the background.
+            if not background and browser_bin:
+                launch_studio_window(browser_bin, port)
+            while not app_state.should_exit:
+                time.sleep(1.0)
     except KeyboardInterrupt:
         pass
     finally:
@@ -357,7 +416,7 @@ def main():
                         help="Set colors directly: 'R,G,B' 'R,G,B' 'R,G,B' 'R,G,B'")
     parser.add_argument("--profile", type=str, help="Apply a saved profile by name")
     parser.add_argument("--legacy-ui", action="store_true", help="Launch older CustomTkinter GUI instead of modern Web Studio")
-    parser.add_argument("--background", action="store_true", help="Run silently in the background (tray & engine only, no browser window)")
+    parser.add_argument("--background", action="store_true", help="Run silently in the background (tray & engine only, Studio window starts hidden)")
 
     args = parser.parse_args()
 

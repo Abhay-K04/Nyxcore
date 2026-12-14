@@ -187,6 +187,7 @@ def get_status():
         "profiles_data": all_profiles_data,
         "active_profile": state_mgr.state.get("active_profile", ""),
         "autostart": state_mgr.is_autostart_registered(),
+        "close_to_tray": bool(state_mgr.state.get("close_to_tray", True)),
         "effects_list": [e.value for e in EffectType if e != EffectType.APEX_OVERDRIVE],
     })
 
@@ -199,6 +200,15 @@ def api_autostart():
         success = state_mgr.set_autostart(enabled)
         return jsonify({"success": success, "autostart": state_mgr.is_autostart_registered()})
     return jsonify({"autostart": state_mgr.is_autostart_registered()})
+
+
+@app.route("/api/settings/close-to-tray", methods=["GET", "POST"])
+def api_close_to_tray():
+    """Whether closing the Studio window keeps OmenFLUX running in the tray (True) or quits it."""
+    if request.method == "POST":
+        data = request.json or {}
+        state_mgr.save_state({"close_to_tray": bool(data.get("enabled", True))})
+    return jsonify({"success": True, "close_to_tray": bool(state_mgr.state.get("close_to_tray", True))})
 
 
 @app.route("/api/handover/take", methods=["POST"])
@@ -343,12 +353,19 @@ def load_profile():
     })
 
 
+def _valid_profile_name(name: str) -> bool:
+    """Profile names become file names in the profiles folder: keep each to one plain file."""
+    return 0 < len(name) <= 48 and not any(ch in name for ch in '\\/:*?"<>|') and not name.startswith(".")
+
+
 @app.route("/api/profile/save", methods=["POST"])
 def save_profile():
     data = request.json or {}
     name = data.get("name", "").strip()
     if not name:
         return jsonify({"success": False, "error": "Name required"}), 400
+    if not _valid_profile_name(name):
+        return jsonify({"success": False, "error": "Use up to 48 characters, without \\ / : * ? \" < > |"}), 400
 
     profile = Profile(
         name=name,
@@ -370,7 +387,7 @@ def save_profile():
 def delete_profile():
     data = request.json or {}
     name = data.get("name", "")
-    deleted = profiles_mgr.delete_profile(name)
+    deleted = _valid_profile_name(name) and profiles_mgr.delete_profile(name)
     return jsonify({
         "success": deleted,
         "profiles": profiles_mgr.list_profiles(),
