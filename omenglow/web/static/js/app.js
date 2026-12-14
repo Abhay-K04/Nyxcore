@@ -604,10 +604,12 @@ async function takeControl() {
 
 async function releaseToOls() {
     try {
+        if (!currentOlsRunning) toast("Starting OMEN Light Studio…");
         const res = await fetch("/api/handover/release", { method: "POST" });
         const data = await res.json();
-        updateHandoverDisplay(data.owner, true, data.ols_pid || currentOlsPid);
-        toast("Handed control to OMEN Light Studio");
+        updateHandoverDisplay(data.owner, data.ols_running ?? currentOlsRunning, data.ols_pid || currentOlsPid);
+        if (data.success) toast("Handed control to OMEN Light Studio");
+        else toast(data.error || "OMEN Light Studio couldn't take over, so NYXCORE kept control.", "error");
     } catch (e) {
         console.error("Release to OLS failed:", e);
         toast("Couldn't hand control back", "error");

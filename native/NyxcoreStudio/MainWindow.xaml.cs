@@ -418,9 +418,11 @@ public sealed partial class MainWindow : Window
         try
         {
             var data = await _api.PostAsync("/api/handover/take");
-            if (data?.Has("ols_pid") == true) _olsPid = (int)data.Num("ols_pid");
-            UpdateHandoverDisplay(data.Str("owner", "OmenFLUX"), true);
-            Toast("NYXCORE is in control");
+            if (data == null) throw new InvalidOperationException("no response");
+            _olsPid = data.Has("ols_pid") ? (int)data.Num("ols_pid") : null;
+            UpdateHandoverDisplay(data.Str("owner", "OmenFLUX"), data.Has("ols_running") ? data.Bool("ols_running") : _olsRunning);
+            if (data.Has("success") && !data.Bool("success")) Toast("Couldn't take control of the keyboard", "error");
+            else Toast("NYXCORE is in control");
         }
         catch { Toast("Couldn't take control of the keyboard", "error"); }
     }
@@ -429,12 +431,15 @@ public sealed partial class MainWindow : Window
     {
         try
         {
+            if (!_olsRunning) Toast("Starting OMEN Light Studio…");
             var data = await _api.PostAsync("/api/handover/release");
-            if (data?.Has("ols_pid") == true) _olsPid = (int)data.Num("ols_pid");
-            UpdateHandoverDisplay(data.Str("owner", "OMEN Light Studio"), true);
-            Toast("Handed control to OMEN Light Studio");
+            if (data == null) throw new InvalidOperationException("no response");
+            _olsPid = data.Has("ols_pid") ? (int)data.Num("ols_pid") : null;
+            UpdateHandoverDisplay(data.Str("owner"), data.Has("ols_running") ? data.Bool("ols_running") : _olsRunning);
+            if (data.Has("success") && data.Bool("success")) Toast("Handed control to OMEN Light Studio");
+            else Toast(data.Str("error", "OMEN Light Studio couldn't take over, so NYXCORE kept control."), "error");
         }
-        catch { Toast("Couldn't hand control back", "error"); }
+        catch { Toast("Couldn't hand control to OMEN Light Studio", "error"); }
     }
 
     // =================================================================== chrome

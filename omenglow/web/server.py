@@ -301,9 +301,17 @@ def handover_take():
 
 @app.route("/api/handover/release", methods=["POST"])
 def handover_release():
-    engine.pause()
-    success = handover.handover_to_ols()
-    state_mgr.save_state({"owner": "OMEN Light Studio"})
+    # If Light Studio's background process is gone, start it first. If it can't be
+    # started, keep NYXCORE driving the keyboard instead of leaving nobody in control.
+    success = False
+    if handover.ensure_ols_started():
+        engine.pause()
+        success = handover.handover_to_ols()
+        if success:
+            state_mgr.save_state({"owner": "OMEN Light Studio"})
+        else:
+            handover.take_control()
+            engine.resume()
     broadcast_sse({
         "type": "owner",
         "owner": handover.current_owner.value,
@@ -315,6 +323,7 @@ def handover_release():
         "owner": handover.current_owner.value,
         "ols_pid": handover.get_ols_pid(),
         "ols_running": handover.is_ols_running(),
+        **({} if success else {"error": "OMEN Light Studio isn't running and couldn't be started, so NYXCORE kept control."}),
     })
 
 

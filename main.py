@@ -310,9 +310,14 @@ def run_web_studio(background: bool = False, ui: str = "auto"):
         state_mgr.save_state({"owner": "OmenFLUX"})
 
     def on_release_ols():
+        if not handover.ensure_ols_started():
+            return  # Light Studio can't be started: keep NYXCORE driving the keyboard
         engine.pause()
-        handover.handover_to_ols()
-        state_mgr.save_state({"owner": "OMEN Light Studio"})
+        if handover.handover_to_ols():
+            state_mgr.save_state({"owner": "OMEN Light Studio"})
+        else:
+            handover.take_control()
+            engine.resume()
 
     def on_load_preset(preset_name: str):
         prof = profiles_mgr.load_profile(preset_name)

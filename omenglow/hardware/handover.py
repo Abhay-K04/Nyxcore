@@ -8,6 +8,7 @@ import atexit
 import ctypes
 from enum import Enum
 import logging
+import os
 import threading
 import time
 from typing import Optional, Callable
@@ -22,6 +23,9 @@ kernel32 = ctypes.windll.kernel32
 PROCESS_SUSPEND_RESUME = 0x0800
 PROCESS_QUERY_INFORMATION = 0x0400
 THREAD_SUSPEND_RESUME = 0x0002
+
+# OMEN Light Studio's packaged app (family name + application id from its manifest).
+OLS_APP_URI = r"shell:AppsFolder\AD2F1837.OMENLightStudio_v10z8vjag6ke6!AD2F1837.OMENLightStudio"
 
 
 def resume_all_ols_threads(pid: int) -> bool:
@@ -61,6 +65,9 @@ class OlsHandoverManager:
         self._process_handle: Optional[int] = None
         self._is_suspended: bool = False
         self._on_state_changed = on_state_changed
+        # True while the user wants OmenFLUX to drive the keyboard. The watchdog only
+        # re-suspends Light Studio in that case, so a release is never undone by it.
+        self._want_control: bool = False
 
         self._watchdog_active: bool = False
         self._watchdog_thread: Optional[threading.Thread] = None
@@ -90,7 +97,7 @@ class OlsHandoverManager:
         """
         while self._watchdog_active:
             try:
-                if self._current_owner in (ControlOwner.OMENFLUX, ControlOwner.STANDALONE, ControlOwner.OMENPULSE, ControlOwner.OMENGLOW):
+                if self._want_control:
                     pid = self.get_ols_pid()
                     if pid:
                         # OLS process exists: ensure it is suspended
@@ -139,6 +146,7 @@ class OlsHandoverManager:
         Guarantees that NtSuspendProcess is called at most ONCE to prevent
         thread suspend count accumulation.
         """
+        self._want_control = True
         pid = self.get_ols_pid()
         if not pid:
             self._current_owner = ControlOwner.STANDALONE
@@ -180,12 +188,41 @@ class OlsHandoverManager:
             logger.exception("Exception taking control: %s", e)
             return False
 
+    def ensure_ols_started(self, timeout_s: float = 8.0) -> bool:
+        """Make sure LightStudio-background is running, starting OMEN Light Studio if not.
+
+        Used before a user-requested release: if Light Studio's background process is
+        gone (closed, crashed, or killed with its owner), handing control to it would
+        leave nobody driving the keyboard. Starting the app through its package
+        (the same as opening it from the Start menu) brings the background process back.
+        """
+        if self.get_ols_pid():
+            return True
+        previous = self._want_control
+        self._want_control = False  # don't let the watchdog suspend it as it comes up
+        try:
+            os.startfile(OLS_APP_URI)
+        except Exception as e:
+            logger.warning("Couldn't start OMEN Light Studio: %s", e)
+            self._want_control = previous
+            return False
+        deadline = time.time() + timeout_s
+        while time.time() < deadline:
+            if self.get_ols_pid():
+                logger.info("Started OMEN Light Studio for handover")
+                return True
+            time.sleep(0.5)
+        logger.warning("OMEN Light Studio's background process didn't start within %.0fs", timeout_s)
+        self._want_control = previous
+        return False
+
     def handover_to_ols(self) -> bool:
         """Release keyboard lighting control back to OMEN Light Studio.
         
         Resumes LightStudio-background and sweeps all its threads to guarantee
         that the suspend count is reduced to 0 so OLS resumes immediately.
         """
+        self._want_control = False
         pid = self._suspended_pid or self.get_ols_pid()
         if self._process_handle:
             try:
@@ -214,7 +251,7 @@ class OlsHandoverManager:
 
         if self._on_state_changed:
             self._on_state_changed(self._current_owner)
-        return True
+        return self._current_owner == ControlOwner.OLS
 
     def ensure_ols_resumed(self):
         """Safety cleanup: ensures OLS is never left suspended if OmenFLUX quits."""
