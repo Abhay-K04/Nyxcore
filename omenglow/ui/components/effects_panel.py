@@ -7,7 +7,7 @@ and tuning speed, brightness, and flow fluidity in real time.
 from typing import Callable, Optional
 import customtkinter as ctk
 
-from ...effects.engine import EffectType
+from ...effects.engine import EXCLUSIVE_EFFECT_NAMES, EffectType
 
 
 class EffectsPanel(ctk.CTkFrame):
@@ -44,7 +44,7 @@ class EffectsPanel(ctk.CTkFrame):
         self.lbl_mode = ctk.CTkLabel(self, text="Mode", font=ctk.CTkFont(size=12, weight="bold"), text_color="#A0A5B5")
         self.lbl_mode.grid(row=1, column=0, padx=(16, 8), pady=5, sticky="w")
 
-        effect_options = [e.value for e in EffectType if e != EffectType.APEX_OVERDRIVE]
+        effect_options = [e.value for e in EffectType if e.value not in EXCLUSIVE_EFFECT_NAMES and e != EffectType.CUSTOM]
         self.effect_menu = ctk.CTkOptionMenu(
             self,
             values=effect_options,

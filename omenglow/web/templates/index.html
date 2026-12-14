@@ -131,7 +131,7 @@
                     <div class="card-head">
                         <h2 class="card-title"><svg class="icon"><use href="#i-layers"/></svg>Effects</h2>
                         <span id="exclusiveEffectIndicator" class="badge badge-gold" hidden>
-                            <svg class="icon"><use href="#i-bolt"/></svg>Apex Overdrive (exclusive)
+                            <svg class="icon"><use href="#i-bolt"/></svg><span id="exclusiveEffectName">Apex Overdrive (exclusive)</span>
                         </span>
                         <button id="libraryEffectIndicator" type="button" class="badge badge-accent" hidden title="Running an effect from the Library. Click to open it.">
                             <svg class="icon"><use href="#i-grid"/></svg><span id="libraryEffectName">Library effect</span>
@@ -262,6 +262,14 @@
                         <svg class="icon"><use href="#i-search"/></svg>
                         <input id="libProfileSearch" type="search" placeholder="Search profiles" aria-label="Search profiles" spellcheck="false">
                     </label>
+                </div>
+                <div id="profileEditBar" class="edit-bar" role="status" hidden>
+                    <span id="editBarText" class="edit-bar-text"></span>
+                    <span class="edit-bar-actions">
+                        <button id="editBarRevert" type="button" class="btn btn-ghost btn-sm">Revert</button>
+                        <button id="editBarSaveNew" type="button" class="btn btn-secondary btn-sm">Save as new</button>
+                        <button id="editBarSave" type="button" class="btn btn-primary btn-sm">Save to profile</button>
+                    </span>
                 </div>
                 <div class="lib-scroll">
                     <ul id="libProfilesGrid" class="lib-grid lib-grid-profiles" aria-label="Profiles"></ul>

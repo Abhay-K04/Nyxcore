@@ -7,6 +7,7 @@
 const LIB_EFFECT_FILTERS = ["All", "Calm", "Flow", "Energetic", "Nature", "Reactive", "Custom"];
 const LIB_PROFILE_FILTERS = [
     { id: "all", label: "All" },
+    { id: "exclusive", label: "Exclusive" },
     { id: "classic", label: "Classic" },
     { id: "new", label: "New" },
     { id: "yours", label: "Yours" },
@@ -74,6 +75,48 @@ function renderLibrary() {
     lib.dirty = false;
     renderLibEffects();
     renderLibProfiles();
+    renderEditBar();
+}
+
+/** Bar over the profiles list: shows the loaded profile and, once its effect is swapped, save/revert. */
+function renderEditBar() {
+    const bar = $("profileEditBar");
+    if (!bar) return;
+    const st = activeProfileState();
+    if (!st) { bar.hidden = true; return; }
+    const p = st.profile;
+    const exclusive = p.exclusive || EXCLUSIVE_EFFECTS.includes(p.effect);
+    bar.hidden = false;
+    bar.classList.toggle("is-edited", st.edited);
+    $("editBarText").textContent = st.edited
+        ? `${p.name}: effect changed from ${p.effect} to ${currentEffect}. Colours kept.`
+        : `${p.name} is loaded. Pick an effect on the left to try it with these colours.`;
+    $("editBarSave").hidden = !st.edited || p.builtin;
+    $("editBarSaveNew").hidden = !st.edited || exclusive;
+    $("editBarRevert").hidden = !st.edited;
+}
+
+async function saveEffectToActiveProfile() {
+    const st = activeProfileState();
+    if (!st) return;
+    const p = st.profile;
+    try {
+        const res = await fetch("/api/profile/save", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                name: p.name, original_name: p.name, effect: currentEffect,
+                zone_colors: p.zone_colors, speed: p.speed, brightness: p.brightness,
+            }),
+        });
+        const data = await res.json();
+        if (!data.success) { toast(data.error || "Couldn't save the profile.", "error"); return; }
+        applyStudioLists(data);
+        toast(`Saved ${currentEffect} to “${p.name}”`, "success");
+    } catch (e) {
+        console.error("Save to profile failed:", e);
+        toast("Couldn't save the profile.", "error");
+    }
 }
 
 async function loadLibrary() {
@@ -91,6 +134,7 @@ function applyLibraryPayload(data) {
     if (data.effects) lib.effects = data.effects;
     if (data.custom_effects) lib.customEffects = data.custom_effects;
     if (data.patterns) lib.patterns = data.patterns;
+    if (Array.isArray(data.exclusive_effects)) EXCLUSIVE_EFFECTS = data.exclusive_effects.concat(["Vanguard Protocol"]);
     lib.loaded = true;
     renderLibrary();
     // Studio lists (recent effects/profiles) may have changed, and its search may be waiting for the Library.
@@ -245,6 +289,13 @@ function buildLibEffectCard(e) {
     cat.className = `tag tag-${e.category.toLowerCase()}`;
     cat.textContent = e.category;
     tags.appendChild(cat);
+    if (e.custom || e.own_colors) {
+        const own = document.createElement("span");
+        own.className = "tag";
+        own.textContent = "Own colours";
+        own.title = "This effect uses its own colours, not your zone colours";
+        tags.appendChild(own);
+    }
     if (!e.custom && e.studio === false) {
         const fresh = document.createElement("span");
         fresh.className = "tag tag-new";
@@ -297,13 +348,21 @@ function buildActions(actions, li) {
 }
 
 async function applyLibEffect(name) {
+    // A loaded profile stays loaded: its colours, speed and brightness are kept, only the effect changes.
+    const st = activeProfileState();
     currentEffect = name;
-    clearActiveProfile();
     markActiveEffect(name, false);
     await postEffectUpdate({ effect: name });
     // A custom effect brings its own speed: pick it up.
     if (isCustomEffectName(name)) fetchStatus();
-    toast(`${name} applied`);
+    renderProfilesList(cachedProfilesData);
+    const info = lib.effects.find(e => e.name === name);
+    const own = isCustomEffectName(name) || (info && info.own_colors);
+    if (st) {
+        toast(own ? `${name} on ${st.profile.name} (this effect uses its own colours)` : `${name} on ${st.profile.name}, colours kept`);
+    } else {
+        toast(`${name} applied`);
+    }
 }
 
 async function requestDeleteCustomEffect(def) {
@@ -481,6 +540,7 @@ async function saveEffectFromEditor(apply) {
 
 function profileGroup(p) {
     if (!p.builtin) return "yours";
+    if (p.exclusive || EXCLUSIVE_EFFECTS.includes(p.effect)) return "exclusive";
     return p.collection === "library" ? "new" : "classic";
 }
 
@@ -493,7 +553,7 @@ function renderLibProfiles() {
     const all = cachedProfilesData || [];
     $("libProfilesCount").textContent = String(all.length);
     const q = lib.profileQuery;
-    const order = { yours: 0, new: 1, classic: 2 };
+    const order = { exclusive: 0, yours: 1, new: 2, classic: 3 };
     const items = all
         .filter(p => (lib.profileFilter === "all" || profileGroup(p) === lib.profileFilter) &&
             (!q || p.name.toLowerCase().includes(q) || (p.effect || "").toLowerCase().includes(q)))
@@ -542,6 +602,11 @@ function buildLibProfileCard(p) {
     const effIcon = isCustomEffectName(p.effect) ? CUSTOM_EFFECT_ICON : (EFFECT_ICONS[p.effect] || "✨");
     desc.textContent = `${effIcon} ${p.effect} · ${Number(p.speed).toFixed(1)}x · ${Math.round(p.brightness * 100)}%`;
     if (exclusive) desc.classList.add("is-exclusive");
+    const st = active ? activeProfileState() : null;
+    if (st && st.edited) {
+        desc.textContent = `${p.effect} → ${currentEffect} (not saved)`;
+        desc.classList.add("is-edited");
+    }
     text.appendChild(desc);
 
     const tags = document.createElement("span");
@@ -549,7 +614,8 @@ function buildLibProfileCard(p) {
     const group = profileGroup(p);
     const tag = document.createElement("span");
     tag.className = `tag tag-${group}`;
-    tag.textContent = group === "yours" ? "Yours" : group === "new" ? "New" : "Classic";
+    tag.textContent = { yours: "Yours", new: "New", classic: "Classic", exclusive: "Exclusive" }[group];
+    li.classList.toggle("is-exclusive", group === "exclusive");
     tags.appendChild(tag);
     if (active) {
         const on = document.createElement("span");
@@ -590,6 +656,8 @@ function buildLibProfileCard(p) {
 // -------------------------------------------------------------
 
 function fillEffectSelect(selected) {
+    // Exclusive effects belong to their own profile only.
+    if (EXCLUSIVE_EFFECTS.includes(selected)) selected = "Static";
     const sel = $("profEffect");
     sel.innerHTML = "";
     const groups = [
@@ -748,6 +816,16 @@ function setupLibrary() {
         openEffectEditor(null);
     });
     $("btnNewProfile").addEventListener("click", () => openProfileEditor(null, false));
+    $("editBarSave").addEventListener("click", saveEffectToActiveProfile);
+    $("editBarSaveNew").addEventListener("click", () => {
+        const st = activeProfileState();
+        if (!st) return;
+        openProfileEditor({ ...st.profile, effect: currentEffect }, true);
+    });
+    $("editBarRevert").addEventListener("click", () => {
+        const st = activeProfileState();
+        if (st) loadProfile(st.profile.name).then(() => toast(`${st.profile.name} restored`));
+    });
 
     bindRange("effSpeed", "effSpeedVal", v => `${v.toFixed(1)}x`);
     bindRange("profSpeed", "profSpeedVal", v => `${v.toFixed(1)}x`);

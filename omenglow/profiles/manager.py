@@ -8,7 +8,7 @@ import json
 import os
 from typing import Dict, List, Optional, Tuple
 
-from ..effects.engine import RETIRED_EFFECTS
+from ..effects.engine import EXCLUSIVE_EFFECT_NAMES, RETIRED_EFFECTS
 
 
 class Profile:
@@ -259,6 +259,22 @@ LIBRARY_PRESETS: List[Profile] = [
             [(120, 0, 220), (255, 190, 40), (150, 0, 200), (255, 170, 30)]),
 ]
 
+# Exclusive presets: like Apex Vanguard, each runs a signature effect with its own colours
+# that no other profile can use. Shown in the Library (and on Studio once you load one).
+EXCLUSIVE_PRESETS: List[Profile] = [
+    Profile("Phantom Eclipse", "Eclipse Protocol", 1.0, 1.0,
+            [(110, 0, 255), (255, 226, 170), (22, 0, 54), (255, 0, 170)]),
+    Profile("Dimension Rift", "Rift Engine", 1.0, 1.0,
+            [(0, 255, 190), (205, 160, 255), (255, 0, 60), (0, 255, 190)]),
+    Profile("Dragon's Breath", "Dragonfire", 1.0, 1.0,
+            [(6, 34, 20), (0, 255, 110), (255, 190, 0), (255, 255, 230)]),
+    Profile("Zone Hunter", "Target Lock", 1.0, 1.0,
+            [(0, 200, 255), (0, 255, 120), (170, 0, 255), (255, 190, 0)]),
+]
+LIBRARY_PRESETS = LIBRARY_PRESETS + EXCLUSIVE_PRESETS
+# Every profile that owns an exclusive effect (Apex Vanguard included).
+EXCLUSIVE_PRESET_NAMES = {"Apex Vanguard"} | {p.name for p in EXCLUSIVE_PRESETS}
+
 BUILTIN_PRESET_NAMES = {p.name for p in DEFAULT_PRESETS}
 LIBRARY_PRESET_NAMES = {p.name for p in LIBRARY_PRESETS}
 
@@ -308,15 +324,15 @@ class ProfileManager:
             fp = os.path.join(self.profiles_dir, f"{preset.name}.json")
             if not os.path.exists(fp):
                 self.save_profile(preset)
-            elif preset.name != "Apex Vanguard":
+            elif preset.name not in EXCLUSIVE_PRESET_NAMES:
                 # A built-in still on a merged-away effect gets its current definition.
                 existing = self.load_profile(preset.name)
                 if existing and existing.effect in RETIRED_EFFECTS:
                     self.save_profile(preset)
             else:
-                # Ensure Apex Vanguard always runs its exclusive Apex Overdrive combo engine
-                existing = self.load_profile("Apex Vanguard")
-                if existing and (existing.effect != "Apex Overdrive" or existing.zone_colors != preset.zone_colors):
+                # Exclusive presets always run their own signature effect and colours.
+                existing = self.load_profile(preset.name)
+                if existing and (existing.effect != preset.effect or existing.zone_colors != preset.zone_colors):
                     self.save_profile(preset)
 
         # 3. Your own profiles on a merged-away effect move to the effect it was merged into.
@@ -348,6 +364,7 @@ class ProfileManager:
                 item["builtin"] = prof.name in BUILTIN_PRESET_NAMES or prof.name in LIBRARY_PRESET_NAMES
                 # "studio": the original presets and your own; "library": extra presets shown only in the Library tab.
                 item["collection"] = "library" if prof.name in LIBRARY_PRESET_NAMES else "studio"
+                item["exclusive"] = prof.name in EXCLUSIVE_PRESET_NAMES
                 data_list.append(item)
         return data_list
 

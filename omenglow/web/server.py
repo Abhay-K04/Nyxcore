@@ -28,7 +28,8 @@ from flask import Flask, Response, jsonify, render_template, request, send_from_
 
 from ..hardware.shared_memory import SharedMemoryLighting
 from ..hardware.handover import OlsHandoverManager, ControlOwner
-from ..effects.engine import (AnimationEngine, CUSTOM_PATTERNS, EFFECT_INFO, STUDIO_EFFECTS,
+from ..effects.engine import (AnimationEngine, CUSTOM_PATTERNS, EFFECT_INFO, EXCLUSIVE_EFFECT_NAMES, OWN_COLOR_EFFECTS,
+                              STUDIO_EFFECTS,
                               EffectType, parse_effect_type)
 from ..effects.custom import CustomEffectError, CustomEffectManager
 from ..profiles.manager import BUILTIN_PRESET_NAMES, DEFAULT_PRESETS, LIBRARY_PRESET_NAMES, Profile, ProfileManager
@@ -141,7 +142,7 @@ def _effect_exists(name: str) -> Optional[str]:
     if custom:
         return custom["name"]
     for e in EffectType:
-        if e.value.lower() == str(name).lower() and e not in (EffectType.APEX_OVERDRIVE, EffectType.CUSTOM):
+        if e.value.lower() == str(name).lower() and e != EffectType.CUSTOM and e.value not in EXCLUSIVE_EFFECT_NAMES:
             return e.value
     return None
 
@@ -226,6 +227,7 @@ def get_status():
         "active_profile": state_mgr.state.get("active_profile", ""),
         "autostart": state_mgr.is_autostart_registered(),
         "close_to_tray": bool(state_mgr.state.get("close_to_tray", True)),
+        "exclusive_effects": sorted(EXCLUSIVE_EFFECT_NAMES),
         **studio_lists(),
     })
 
@@ -446,6 +448,8 @@ def save_profile():
             zone_colors = engine.zone_colors
     except (TypeError, ValueError):
         return jsonify({"success": False, "error": "Those profile settings aren't valid."}), 400
+    if parse_effect_type(effect).value in EXCLUSIVE_EFFECT_NAMES and not custom_effects.get(effect):
+        return jsonify({"success": False, "error": f"{parse_effect_type(effect).value} is exclusive to its own profile."}), 400
     if not custom_effects.get(effect) and parse_effect_type(effect).value.lower() != effect.lower() \
             and parse_effect_type(effect) == EffectType.STATIC:
         return jsonify({"success": False, "error": f"Unknown effect '{effect}'."}), 400
@@ -497,7 +501,7 @@ def delete_profile():
 def _library_payload() -> dict:
     effects = []
     for e in EffectType:
-        if e in (EffectType.APEX_OVERDRIVE, EffectType.CUSTOM):
+        if e == EffectType.CUSTOM or e.value in EXCLUSIVE_EFFECT_NAMES:
             continue
         category, description = EFFECT_INFO.get(e.value, ("Flow", ""))
         effects.append({
@@ -505,12 +509,14 @@ def _library_payload() -> dict:
             "category": category,
             "description": description,
             "studio": e.value in STUDIO_EFFECTS,
+            "own_colors": e.value in OWN_COLOR_EFFECTS,
         })
     return {
         "effects": effects,
         "custom_effects": custom_effects.list(),
         "patterns": [{"id": k, "description": v} for k, v in CUSTOM_PATTERNS.items()],
         "categories": ["Calm", "Flow", "Energetic", "Nature", "Reactive"],
+        "exclusive_effects": sorted(EXCLUSIVE_EFFECT_NAMES),
     }
 
 

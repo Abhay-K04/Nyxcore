@@ -64,6 +64,11 @@ class EffectType(Enum):
     # Rhythm effects
     CENTER_BURST = "Center Burst"
     MORSE = "Morse Code"
+    # Exclusive signature effects: each belongs to one built-in profile and is never listed on its own
+    ECLIPSE = "Eclipse Protocol"
+    RIFT = "Rift Engine"
+    DRAGONFIRE = "Dragonfire"
+    TARGET_LOCK = "Target Lock"
     # A user-made effect from the Library; its definition lives in AnimationEngine.custom_effect
     CUSTOM = "Custom"
 
@@ -150,6 +155,40 @@ EFFECT_ALIASES: Dict[str, EffectType] = {
 KEY_EFFECTS = frozenset({
     EffectType.REACTIVE, EffectType.APEX_OVERDRIVE, EffectType.SHOCKWAVE,
     EffectType.TYPING_HEAT, EffectType.HEATMAP, EffectType.CHAMELEON,
+    EffectType.ECLIPSE, EffectType.RIFT, EffectType.DRAGONFIRE, EffectType.TARGET_LOCK,
+})
+
+# Exclusive effects and the one profile each belongs to. They stay out of the effect lists,
+# the Library, custom profiles and the randomizer, and use their own fixed colours.
+EXCLUSIVE_EFFECTS: Dict[EffectType, str] = {
+    EffectType.APEX_OVERDRIVE: "Apex Vanguard",
+    EffectType.ECLIPSE: "Phantom Eclipse",
+    EffectType.RIFT: "Dimension Rift",
+    EffectType.DRAGONFIRE: "Dragon's Breath",
+    EffectType.TARGET_LOCK: "Zone Hunter",
+}
+EXCLUSIVE_EFFECT_NAMES = frozenset(e.value for e in EXCLUSIVE_EFFECTS)
+
+# Signature palettes used only by the exclusive effects.
+ECLIPSE_UMBRA = (22, 0, 54)
+ECLIPSE_VIOLET = (110, 0, 255)
+ECLIPSE_CORONA = (255, 226, 170)
+ECLIPSE_FLARE = (255, 0, 170)
+RIFT_ALPHA = (0, 255, 190)      # teal dimension
+RIFT_OMEGA = (255, 0, 60)       # infrared dimension
+RIFT_TEAR = (205, 160, 255)
+DRAGON_SMOKE = (6, 34, 20)
+DRAGON_JADE = (0, 255, 110)
+DRAGON_GOLD = (255, 190, 0)
+# Target Lock combo tiers: every 3 hits in a row moves up a tier; 12+ goes rainbow.
+TARGET_TIERS = [(0, 200, 255), (0, 255, 120), (170, 0, 255), (255, 190, 0)]
+TARGET_MISS = (255, 0, 20)
+TARGET_COMBO_TIMEOUT = 4.0      # seconds without a hit before the combo resets
+
+# Effects that draw from their own palette instead of the profile's zone colours.
+OWN_COLOR_EFFECTS = frozenset({
+    "Spectrum Cycle", "Prismatic Aurora", "Solar Flare", "Police Lights", "Thunderstorm",
+    "Sunrise Drift", "Typing Heat",
 })
 
 # O-M-E-N in Morse code as on/off units: dot = 1 on, dash = 3 on, 1 off inside a letter,
@@ -388,6 +427,13 @@ class AnimationEngine:
         self._hue_target: float = 0.0                            # Chameleon hue shift target
         self._hue_shift: float = 0.0                             # Chameleon hue shift, eased
         self._last_key_fx_tick: float = time.perf_counter()
+        # Target Lock (Zone Hunter) game state
+        self._tl_target: int = 0
+        self._tl_target_since: float = 0.0
+        self._tl_combo: int = 0
+        self._tl_last_hit: float = 0.0
+        self._tl_hit: Tuple[float, int] = (-10.0, 0)
+        self._tl_miss: Tuple[float, int] = (-10.0, 0)
 
         # Definition of the active custom effect: {"name", "pattern", "colors": [(r, g, b), ...]}
         self.custom_effect: Optional[dict] = None
@@ -552,6 +598,22 @@ class AnimationEngine:
             del self._shock_waves[:-8]
         self._zone_heat[zone] = min(1.0, self._zone_heat[zone] + 0.10)
         self._hue_target += 0.06
+        if self.effect == EffectType.TARGET_LOCK:
+            self._target_press(zone, now)
+
+    def _target_press(self, zone: int, now: float):
+        """Target Lock: a press in the lit zone is a hit (combo up, new target); any other zone is a miss."""
+        if now - self._tl_last_hit > TARGET_COMBO_TIMEOUT:
+            self._tl_combo = 0
+        if zone == self._tl_target:
+            self._tl_combo += 1
+            self._tl_last_hit = now
+            self._tl_hit = (now, zone)
+            self._tl_target = random.choice([z for z in range(4) if z != zone])
+            self._tl_target_since = now
+        else:
+            self._tl_combo = 0
+            self._tl_miss = (now, zone)
 
     def trigger_key_press(self, zone: int):
         """Trigger an immediate reactive illumination for the specified zone (0-3)."""
@@ -1053,6 +1115,9 @@ class AnimationEngine:
             lvl = (1.0 if MORSE_UNITS[unit] else 0.06) * bri
             return [(int(r * lvl), int(g * lvl), int(b * lvl)) for (r, g, b) in self.zone_colors]
 
+        elif self.effect in (EffectType.ECLIPSE, EffectType.RIFT, EffectType.DRAGONFIRE, EffectType.TARGET_LOCK):
+            return self._compute_exclusive_frame(scaled_t, bri)
+
         elif self.effect == EffectType.CUSTOM:
             return self._compute_custom_frame(scaled_t, bri)
 
@@ -1128,6 +1193,139 @@ class AnimationEngine:
             h0, s0, v0 = rgb_to_hsv(*self.zone_colors[i])
             breathe = 0.85 + 0.15 * math.sin(st * 1.2 + i)
             frames.append(hsv_to_rgb255((h0 + self._hue_shift) % 1.0, max(0.6, s0), max(0.5, v0) * breathe * bri))
+        return frames
+
+    def _press_flash(self, zone: int, now: float, length: float) -> float:
+        """0..1 glow for a zone pressed in the last `length` seconds (time-based, any frame rate)."""
+        dt = now - self._zone_press_times[zone]
+        return math.exp(-dt * 4.0 / length) if 0.0 <= dt < length else 0.0
+
+    def _compute_exclusive_frame(self, st: float, bri: float) -> List[Tuple[int, int, int]]:
+        """Exclusive signature effects. Pure functions of time and key presses, so they look
+        the same at any frame rate. Zone colours are ignored: each has its own palette."""
+        now = time.perf_counter()
+
+        def out(c, lvl=1.0):
+            return (int(min(255, c[0] * lvl) * bri), int(min(255, c[1] * lvl) * bri), int(min(255, c[2] * lvl) * bri))
+
+        if self.effect == EffectType.ECLIPSE:
+            # A dark moon drifts across the keyboard. Uncovered zones burn with a violet-gold
+            # corona, the covered zone drops to umbra with a magenta rim, and a diamond-ring
+            # flash fires at totality. Key presses throw a corona flare from their zone.
+            phase = (st / 7.0) % 1.0
+            moon = -1.2 + 5.4 * phase
+            totality = math.exp(-((moon - 1.5) ** 2) * 60.0)
+            frames = []
+            for i in range(4):
+                d = abs(i - moon)
+                cover = max(0.0, min(1.0, 1.15 - d)) ** 1.5
+                shimmer = 0.5 + 0.5 * math.sin(st * 2.3 + i * 1.7)
+                corona = interpolate_rgb(ECLIPSE_VIOLET, ECLIPSE_CORONA, 0.35 + 0.45 * shimmer)
+                col = interpolate_rgb(corona, ECLIPSE_UMBRA, cover)
+                rim = math.exp(-((d - 0.9) ** 2) * 18.0)
+                col = interpolate_rgb(col, ECLIPSE_FLARE, 0.65 * rim)
+                edge = 3 if moon < 1.5 else 0
+                if i == edge:
+                    col = interpolate_rgb(col, (255, 255, 255), totality)
+                col = interpolate_rgb(col, ECLIPSE_FLARE, 0.5 * self._press_flash(i, now, 0.5))
+                col = interpolate_rgb(col, (255, 255, 255), 0.45 * self._press_flash(i, now, 0.25))
+                frames.append(out(col))
+            return frames
+
+        if self.effect == EffectType.RIFT:
+            # Two dimensions, teal and infrared, interfere across the zones. Every few seconds
+            # the rift collapses to violet-white and reopens with the dimensions swapped.
+            # A key press tears its zone open: it flickers between both worlds.
+            cycle = st / 5.0
+            k = int(cycle)
+            into = cycle - k
+            a, b = (RIFT_ALPHA, RIFT_OMEGA) if k % 2 == 0 else (RIFT_OMEGA, RIFT_ALPHA)
+            collapse = math.exp(-(into / 0.035) ** 2) + math.exp(-((1.0 - into) / 0.02) ** 2)
+            frames = []
+            for i in range(4):
+                v = math.sin(st * 1.7 + i * 2.1) * math.sin(st * 0.43 - i * 0.7)
+                mix = 1.0 / (1.0 + math.exp(-v * 6.0))       # sharpen toward one side
+                col = interpolate_rgb(a, b, mix)
+                lvl = 0.55 + 0.45 * abs(v)
+                tear = self._press_flash(i, now, 0.45)
+                if tear > 0.05:
+                    col = b if int(now * 24) % 2 else a
+                    lvl = 1.0
+                col = interpolate_rgb(col, RIFT_TEAR, min(1.0, collapse))
+                frames.append(out(col, max(lvl, min(1.0, collapse))))
+            return frames
+
+        if self.effect == EffectType.TARGET_LOCK:
+            return self._compute_target_lock(now, bri)
+
+        # DRAGONFIRE: the dragon breathes in (a jade ember glow builds) and out (a gold-white
+        # flame front sweeps from WASD to the arrows, leaving jade fire behind). Keys spark gold.
+        phase = (st / 4.0) % 1.0
+        frames = []
+        for i in range(4):
+            flicker = 0.85 + 0.15 * math.sin(st * 11.0 + i * 2.7) * math.sin(st * 5.3 - i)
+            if phase < 0.62:
+                build = (phase / 0.62) ** 2
+                col = interpolate_rgb(DRAGON_SMOKE, DRAGON_JADE, 0.15 + 0.55 * build)
+                lvl = (0.35 + 0.45 * build) * flicker
+            else:
+                p = (phase - 0.62) / 0.38
+                front = p * 5.0 - 0.5
+                dist = front - i
+                if dist < 0:
+                    col, lvl = interpolate_rgb(DRAGON_SMOKE, DRAGON_JADE, 0.7), 0.8 * flicker
+                else:
+                    tip = math.exp(-dist * 2.2)
+                    col = interpolate_rgb(DRAGON_JADE, DRAGON_GOLD, tip)
+                    col = interpolate_rgb(col, (255, 255, 230), max(0.0, tip - 0.6) * 1.6)
+                    lvl = max(0.5, tip) * flicker * (1.0 - 0.4 * p)
+            spark = self._press_flash(i, now, 0.35)
+            col = interpolate_rgb(col, DRAGON_GOLD, spark)
+            frames.append(out(col, max(lvl, spark)))
+        return frames
+
+    def _compute_target_lock(self, now: float, bri: float) -> List[Tuple[int, int, int]]:
+        """Zone Hunter: one zone is locked as the target and pulses. Type a key in it to score:
+        it bursts, the target jumps elsewhere and your combo climbs through cyan, green,
+        violet and gold to rainbow. Type in the wrong zone and it flashes red, combo lost.
+        Wait more than 4 s between hits and the combo drops back to zero."""
+        spd = max(0.2, self.speed)
+        if self._tl_combo and now - self._tl_last_hit > TARGET_COMBO_TIMEOUT:
+            self._tl_combo = 0
+        combo = self._tl_combo
+        if combo >= 12:
+            tier = hsv_to_rgb255((now * 0.35) % 1.0, 1.0, 1.0)
+        else:
+            tier = TARGET_TIERS[min(3, combo // 3)]
+        # The target pulses faster as the combo grows.
+        rate = (3.0 + min(combo, 12) * 0.5) * spd
+        lock = 0.55 + 0.45 * (0.5 + 0.5 * math.sin(now * rate * math.pi))
+        # Within the last second before the combo times out, the target blinks as a warning.
+        if combo and TARGET_COMBO_TIMEOUT - (now - self._tl_last_hit) < 1.0:
+            lock *= 1.0 if int(now * 10) % 2 else 0.35
+        hit_t, hit_z = self._tl_hit
+        miss_t, miss_z = self._tl_miss
+        sweep = max(0.0, 1.0 - (now - hit_t) / 0.45)          # whole-keyboard colour wash on a hit
+        frames = []
+        for i in range(4):
+            if i == self._tl_target:
+                col = interpolate_rgb(tier, (255, 255, 255), 0.35)
+                lvl = lock
+            else:
+                col = tier
+                lvl = 0.10 + 0.05 * math.sin(now * 1.3 + i)
+            if sweep > 0:
+                dist = abs(i - hit_z)
+                wave = max(0.0, sweep - dist * 0.18)
+                lvl = max(lvl, wave * 0.9)
+                if i == hit_z:
+                    col = interpolate_rgb(col, (255, 255, 255), sweep)
+            miss = max(0.0, 1.0 - (now - miss_t) / 0.4)
+            if i == miss_z and miss > 0:
+                col = interpolate_rgb(col, TARGET_MISS, miss)
+                lvl = max(lvl, miss)
+            frames.append((int(min(255, col[0] * lvl) * bri), int(min(255, col[1] * lvl) * bri),
+                           int(min(255, col[2] * lvl) * bri)))
         return frames
 
     def _compute_custom_frame(self, st: float, bri: float) -> List[Tuple[int, int, int]]:
