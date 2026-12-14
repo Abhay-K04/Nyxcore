@@ -466,6 +466,7 @@ public sealed partial class MainWindow
 
     private void RenderEffectsList()
     {
+        using var perfScope = Perf.Measure("RenderEffectsList");
         var source = _effectFilter.Length > 0
             ? AllEffectNames().Where(n => EffectSearchText(n).Contains(_effectFilter)).ToList()
             : _effectsList;
@@ -544,6 +545,7 @@ public sealed partial class MainWindow
 
     private void MarkActiveEffect(string name)
     {
+        using var perfScope = Perf.Measure("MarkActiveEffect");
         bool any = false;
         bool locked = _exclusiveEffects.Contains(name);
         foreach (var (n, tile) in _effectTiles)
@@ -568,23 +570,36 @@ public sealed partial class MainWindow
         LibraryRefresh();
     }
 
-    // Slider drags send at most one request per ~60 ms.
+    // Slider drags: at most ~30 requests a second and never more than one in flight; the newest values win.
     private JsonObject? _pendingEffectParams;
-    private bool _effectQueued;
+    private bool _effectQueued, _effectInFlight;
 
     private void PostEffectUpdateThrottled(JsonObject p)
     {
         _pendingEffectParams ??= new JsonObject();
         foreach (var kv in p.ToList()) _pendingEffectParams[kv.Key] = kv.Value?.DeepClone();
-        if (_effectQueued) return;
+        if (_effectQueued || _effectInFlight) return;
         _effectQueued = true;
-        RunLater(60, async () =>
+        RunLater(33, () => _ = FlushEffectParams());
+    }
+
+    private async Task FlushEffectParams()
+    {
+        _effectQueued = false;
+        var send = _pendingEffectParams;
+        _pendingEffectParams = null;
+        if (send == null) return;
+        _effectInFlight = true;
+        try { await PostEffectUpdate(send); }
+        finally
         {
-            _effectQueued = false;
-            var send = _pendingEffectParams;
-            _pendingEffectParams = null;
-            if (send != null) await PostEffectUpdate(send);
-        });
+            _effectInFlight = false;
+            if (_pendingEffectParams != null && !_effectQueued)
+            {
+                _effectQueued = true;
+                RunLater(33, () => _ = FlushEffectParams());
+            }
+        }
     }
 
     private async Task PostEffectUpdate(JsonObject p)
@@ -659,8 +674,11 @@ public sealed partial class MainWindow
         return _studioProfiles.Select(n => byName.TryGetValue(n, out var p) ? p : null).Where(p => p != null).Cast<JsonObject>().ToList();
     }
 
-    private void RenderProfilesList()
+    private readonly Dictionary<string, FrameworkElement> _profileCards = new();
+
+    private void RenderProfilesListNow()
     {
+        using var perfScope = Perf.Measure("RenderProfilesList");
         var recent = StudioProfiles();
         ProfilesCount.Text = recent.Count.ToString();
         var list = _profileFilter.Length > 0 ? _profilesData : recent;
@@ -670,10 +688,16 @@ public sealed partial class MainWindow
             p.Str("effect").ToLowerInvariant().Contains(_profileFilter)).ToList();
         ProfilesEmpty.Visibility = visible.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
 
-        ProfilesGrid.Children.Clear();
-        foreach (var p in visible) ProfilesGrid.Children.Add(BuildProfileCard(p));
+        var items = visible.Select(p =>
+        {
+            var name = p.Str("name");
+            bool active = name == _activeProfile;
+            // Everything the card shows: rebuilt only when one of these changes.
+            var key = $"{p.ToJsonString()}|{active}|{(active ? _effect : "")}|{_exclusiveEffects.Contains(p.Str("effect"))}";
+            return (key, (Func<FrameworkElement>)(() => BuildProfileCard(p)));
+        }).ToList();
+        Reconcile(ProfilesGrid, _profileCards, items);
         FitProfilesGrid();
-        LibraryRefresh();
     }
 
     private FrameworkElement BuildProfileCard(JsonObject item)
@@ -699,7 +723,7 @@ public sealed partial class MainWindow
             Background = active ? (exclusive ? Ui.Solid("#14F5C04A") : Ui.Res("NxAccentSoft")) : Ui.Res("NxSurface2"),
             BorderBrush = active ? (exclusive ? Ui.Res("NxGold") : Ui.Res("NxAccent")) : Ui.Res("NxBorder"),
         };
-        ToolTipService.SetToolTip(card, $"{name} · {effect}{(exclusive ? " (exclusive)" : "")}");
+        string tip = $"{name} · {effect}{(exclusive ? " (exclusive)" : "")}";
         AutomationName(card, name);
 
         var body = new Grid { RowSpacing = 3 };
@@ -711,7 +735,8 @@ public sealed partial class MainWindow
         top.Children.Add(Ui.Emoji(Icons.Profile(name), 15));
         var meta = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         Grid.SetColumn(meta, 1);
-        meta.Children.Add(Ui.Text(name, 12, "NxText", FontWeights.SemiBold));
+        var title = Ui.Text(name, 12, "NxText", FontWeights.SemiBold);
+        meta.Children.Add(title);
         var tag = new TextBlock { FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Ui.Res("NxAccent"), TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap };
         if (exclusive)
         {
@@ -725,7 +750,7 @@ public sealed partial class MainWindow
             {
                 tag.Text = $"{_effect} · edited";
                 tag.FontStyle = Windows.UI.Text.FontStyle.Italic;
-                ToolTipService.SetToolTip(card, $"{name} · effect swapped to {_effect} (was {effect})");
+                tip = $"{name} · effect swapped to {_effect} (was {effect})";
             }
             else tag.Text = effect;
         }
@@ -733,6 +758,15 @@ public sealed partial class MainWindow
             tag.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = " · Custom", Foreground = Ui.Res("NxViolet") });
         meta.Children.Add(tag);
         top.Children.Add(meta);
+        // The card already shows the name and effect: a tooltip only helps when one of them is cut off.
+        // It opens below the card so it never covers the card's own title.
+        void UpdateTip()
+        {
+            bool cut = title.IsTextTrimmed || tag.IsTextTrimmed;
+            ToolTipService.SetToolTip(card, cut ? new ToolTip { Content = tip, Placement = Microsoft.UI.Xaml.Controls.Primitives.PlacementMode.Bottom } : null);
+        }
+        title.IsTextTrimmedChanged += (_, _) => UpdateTip();
+        tag.IsTextTrimmedChanged += (_, _) => UpdateTip();
         body.Children.Add(top);
         var bar = new Border { Height = 3, CornerRadius = new CornerRadius(2), Opacity = active ? 1 : 0.85 };
         var g = new LinearGradientBrush { StartPoint = new Windows.Foundation.Point(0, 0.5), EndPoint = new Windows.Foundation.Point(1, 0.5) };

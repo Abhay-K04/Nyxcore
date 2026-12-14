@@ -22,7 +22,6 @@ public sealed partial class MainWindow
     private List<JsonObject> _libCustomEffects = new();
     private List<JsonObject> _libPatterns = new();
     private bool _libLoaded;
-    private bool _libDirty = true;
     private string _libEffectChip = "All";
     private string _libEffectQuery = "";
     private string _libProfileChip = "all";
@@ -79,18 +78,9 @@ public sealed partial class MainWindow
 
     private static string PatternLabel(string id) => string.IsNullOrEmpty(id) ? "" : char.ToUpperInvariant(id[0]) + id[1..];
 
-    /// <summary>Called whenever the effect or the profiles change.</summary>
-    private void LibraryRefresh()
-    {
-        _libDirty = true;
-        if (_view != "library" || !_libLoaded) return;
-        RenderLibrary();
-    }
-
     private void RenderLibrary()
     {
         if (!_libLoaded) return;
-        _libDirty = false;
         RenderLibEffects();
         RenderLibProfiles();
         RenderEditBar();
@@ -190,6 +180,8 @@ public sealed partial class MainWindow
 
     private void RenderChips(StackPanel row, IEnumerable<(string Id, string Label)> items, string active, Action<string> onPick)
     {
+        if (row.Tag as string == active && row.Children.Count > 0) return;
+        row.Tag = active;
         row.Children.Clear();
         foreach (var (id, label) in items)
         {
@@ -230,6 +222,7 @@ public sealed partial class MainWindow
 
     private void RenderLibEffects()
     {
+        using var perfScope = Perf.Measure("RenderLibEffects");
         RenderChips(LibEffectChips, LibEffectFilters.Select(f => (f, f)), _libEffectChip, id =>
         {
             _libEffectChip = id;
@@ -240,17 +233,27 @@ public sealed partial class MainWindow
         var q = _libEffectQuery;
         var items = all.Where(e => (_libEffectChip == "All" || e.Category == _libEffectChip) &&
                                    (q.Length == 0 || e.Name.ToLowerInvariant().Contains(q) || e.Description.ToLowerInvariant().Contains(q))).ToList();
-        LibEffectsGrid.Children.Clear();
         bool locked = _exclusiveEffects.Contains(_effect);
-        foreach (var e in items) LibEffectsGrid.Children.Add(BuildLibEffectCard(e, locked));
+        Reconcile(LibEffectsGrid, _libEffectCards, items.Select(e =>
+        {
+            bool active = e.Name == _effect;
+            var key = $"{e.Name}|{e.Category}|{e.Description}|{e.Custom}|{e.Studio}|{e.OwnColors}|{e.Def?.ToJsonString()}|{active}|{locked && !active}";
+            return (key, (Func<FrameworkElement>)(() => BuildLibEffectCard(e, locked)));
+        }).ToList());
         LibEffectsEmpty.Visibility = items.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
         LibEffectsEmpty.Text = _libEffectChip == "Custom" && q.Length == 0
             ? "You haven't made any effects yet. Use Create effect to make one."
             : "No effects match.";
     }
 
+    private readonly Dictionary<string, FrameworkElement> _libEffectCards = new();
+    private readonly Dictionary<string, FrameworkElement> _libProfileCards = new();
+
     private void SetTitleWithCount(StackPanel title, string icon, string text, int count)
     {
+        var sig = $"{icon}|{text}|{count}";
+        if (title.Tag as string == sig) return;
+        title.Tag = sig;
         title.Children.Clear();
         title.Children.Add(Icons.Make(icon, 17, Ui.Res("NxText3")));
         title.Children.Add(new TextBlock { Text = text, Style = Ui.Style("NxTitle") });
@@ -507,6 +510,7 @@ public sealed partial class MainWindow
 
     private void RenderLibProfiles()
     {
+        using var perfScope = Perf.Measure("RenderLibProfiles");
         RenderChips(LibProfileChips, LibProfileFilters, _libProfileChip, id =>
         {
             _libProfileChip = id;
@@ -521,8 +525,13 @@ public sealed partial class MainWindow
             .OrderBy(p => order[ProfileGroup(p)])
             .ThenBy(p => p.Str("name"), StringComparer.Create(System.Globalization.CultureInfo.CurrentCulture, true))
             .ToList();
-        LibProfilesGrid.Children.Clear();
-        foreach (var p in items) LibProfilesGrid.Children.Add(BuildLibProfileCard(p));
+        Reconcile(LibProfilesGrid, _libProfileCards, items.Select(p =>
+        {
+            var name = p.Str("name");
+            bool active = name == _activeProfile;
+            var key = $"{p.ToJsonString()}|{active}|{(active ? _effect : "")}|{ProfileGroup(p)}|{IsCustomEffect(p.Str("effect"))}|{_exclusiveEffects.Contains(p.Str("effect"))}";
+            return (key, (Func<FrameworkElement>)(() => BuildLibProfileCard(p)));
+        }).ToList());
         LibProfilesEmpty.Visibility = items.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
         LibProfilesEmpty.Text = _libProfileChip == "yours" && q.Length == 0
             ? "You haven't made any profiles yet. Use Create profile, or copy one you like."

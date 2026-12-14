@@ -84,6 +84,7 @@ public sealed partial class MainWindow : Window
         Root.AddHandler(UIElement.KeyUpEvent, new KeyEventHandler(OnRootKeyUp), true);
         Root.SizeChanged += (_, e) => OnWindowSized(e.NewSize.Width, e.NewSize.Height);
 
+        Perf.Start(_ui);
         ConnectStream();
         _ = FetchStatus();
         _ = LoadLibrary();
@@ -279,6 +280,8 @@ public sealed partial class MainWindow : Window
 
     private void OnStreamMessage(JsonObject data)
     {
+        using var perfScope = Perf.Measure("OnStreamMessage");
+        Perf.StreamMessage();
         var type = data.Str("type");
         if (type == "frame")
         {
@@ -316,6 +319,7 @@ public sealed partial class MainWindow : Window
 
     private void UpdateFullUiState(JsonObject data)
     {
+        using var perfScope = Perf.Measure("UpdateFullUiState");
         if (data.Has("owner")) _owner = data.Str("owner");
         if (data.Has("ols_running")) _olsRunning = data.Bool("ols_running");
         if (data.Has("ols_pid")) _olsPid = (int)data.Num("ols_pid");
@@ -518,10 +522,16 @@ public sealed partial class MainWindow : Window
 
     // =================================================================== toasts
 
+    private const int MaxToasts = 3;
+    private readonly List<Border> _liveToasts = new();
+
     private void Toast(string message, string kind = "info")
     {
-        foreach (var child in ToastRegion.Children)
-            if (child is Border existing && existing.Tag as string == message) return;
+        // The same message already showing (e.g. clicking a locked effect again) isn't stacked twice.
+        if (_liveToasts.Any(t => t.Tag as string == message)) return;
+
+        // At most three at once: the oldest makes room for the newest.
+        while (_liveToasts.Count >= MaxToasts) DismissToast(_liveToasts[0], fast: true);
 
         var border = new Border
         {
@@ -548,14 +558,22 @@ public sealed partial class MainWindow : Window
             Opacity = 0,
             RenderTransform = new TranslateTransform { Y = 6 },
         };
+        _liveToasts.Add(border);
         ToastRegion.Children.Add(border);
         Animate(border, 1, 0);
-        RunLater(2600, async () =>
+        RunLater(2600, () => DismissToast(border, fast: false));
+    }
+
+    private void DismissToast(Border toast, bool fast)
+    {
+        if (!_liveToasts.Remove(toast)) return;  // already going
+        if (fast)
         {
-            Animate(border, 0, 6);
-            await Task.Delay(250);
-            ToastRegion.Children.Remove(border);
-        });
+            ToastRegion.Children.Remove(toast);
+            return;
+        }
+        Animate(toast, 0, 6);
+        RunLater(250, () => ToastRegion.Children.Remove(toast));
     }
 
     // One-shot timers are held here until they fire: a DispatcherQueueTimer nothing references
