@@ -201,12 +201,15 @@ def _wait_for_server(port: int, timeout: float = 10.0) -> bool:
     return False
 
 
-def run_web_studio(background: bool = False):
-    """Launch the NYXCORE Studio: native WebView2 window (or browser app-mode fallback), tray and engine."""
+def run_web_studio(background: bool = False, ui: str = "auto"):
+    """Launch NYXCORE: engine, local API, tray, and the Studio window.
+
+    The Studio is the native WinUI 3 app when it is installed or built (ui "winui"),
+    else the WebView2 window (ui "webview"), else Edge/Chrome in app mode."""
     import ctypes
     import urllib.error
     import urllib.request
-    from omenglow import native_window
+    from omenglow import native_window, winui_studio
 
     try:
         # Register AppUserModelID so Windows Taskbar pins and displays NYXCORE's custom icon
@@ -216,7 +219,11 @@ def run_web_studio(background: bool = False):
         pass
 
     port = 54321
-    use_native = native_window.is_available()
+    ui = (ui or os.environ.get("NYXCORE_UI") or "auto").lower()
+    use_winui = ui in ("auto", "winui") and winui_studio.is_available()
+    if ui == "winui" and not use_winui:
+        print("[WARN] The WinUI Studio isn't built (build/studio/NyxcoreStudio.exe). Using the WebView2 window.")
+    use_native = use_winui or (ui != "browser" and native_window.is_available())
     browser_bin = None if use_native else find_chromium_browser()
     if not use_native and not browser_bin and not background:
         print("[WARN] Neither WebView2 (pywebview) nor Edge/Chrome found, launching legacy GUI...")
@@ -246,7 +253,7 @@ def run_web_studio(background: bool = False):
     except Exception:
         pass
 
-    from omenglow.web.server import start_server, stop_server, app_state, handover, engine, profiles_mgr, state_mgr, apply_effect_by_name, profile_slots
+    from omenglow.web.server import start_server, stop_server, app_state, handover, engine, profiles_mgr, state_mgr, apply_effect_by_name, profile_slots, API_TOKEN
     from omenglow.effects.engine import EffectType, parse_effect_type
     from omenglow.tray import OmenSystemTray
 
@@ -268,7 +275,16 @@ def run_web_studio(background: bool = False):
     _wait_for_server(port)
 
     studio = None
-    if use_native:
+    if use_winui:
+        studio = winui_studio.WinUIStudio(
+            exe_path=winui_studio.find_studio_exe(),
+            port=port,
+            token=API_TOKEN,
+            should_exit=lambda: app_state.should_exit,
+            request_exit=lambda: setattr(app_state, "should_exit", True),
+            close_to_tray=lambda: bool(state_mgr.state.get("close_to_tray", True)),
+        )
+    elif use_native:
         studio = native_window.StudioWindow(
             url=f"http://127.0.0.1:{port}/",
             should_exit=lambda: app_state.should_exit,
@@ -294,9 +310,14 @@ def run_web_studio(background: bool = False):
         state_mgr.save_state({"owner": "OmenFLUX"})
 
     def on_release_ols():
+        if not handover.ensure_ols_started():
+            return  # Light Studio can't be started: keep NYXCORE driving the keyboard
         engine.pause()
-        handover.handover_to_ols()
-        state_mgr.save_state({"owner": "OMEN Light Studio"})
+        if handover.handover_to_ols():
+            state_mgr.save_state({"owner": "OMEN Light Studio"})
+        else:
+            handover.take_control()
+            engine.resume()
 
     def on_load_preset(preset_name: str):
         prof = profiles_mgr.load_profile(preset_name)
@@ -319,6 +340,9 @@ def run_web_studio(background: bool = False):
 
     def on_tray_exit():
         app_state.should_exit = True
+
+    # `main.py --quit` sets this named event: quit exactly like Quit in the tray menu.
+    _listen_for_quit_request(on_tray_exit)
 
     # Start system tray icon
     tray = OmenSystemTray(
@@ -358,6 +382,49 @@ def run_web_studio(background: bool = False):
     finally:
         tray.stop()
         stop_server()
+
+
+ENGINE_QUIT_EVENT = "Local\\NYXCORE.Engine.Quit"
+
+
+def _listen_for_quit_request(on_quit):
+    """Create ENGINE_QUIT_EVENT and call on_quit when another process sets it."""
+    try:
+        kernel32 = ctypes.windll.kernel32
+        kernel32.CreateEventW.restype = ctypes.c_void_p
+        handle = kernel32.CreateEventW(None, True, False, ENGINE_QUIT_EVENT)  # manual reset
+        if not handle:
+            return
+    except Exception:
+        return
+
+    def _wait():
+        if kernel32.WaitForSingleObject(ctypes.c_void_p(handle), 0xFFFFFFFF) == 0:
+            on_quit()
+
+    threading.Thread(target=_wait, name="engine-quit-listener", daemon=True).start()
+
+
+def request_running_quit(timeout: float = 20.0) -> bool:
+    """Ask a running NYXCORE to quit (as from the tray) and wait for it to exit. True if one was running."""
+    kernel32 = ctypes.windll.kernel32
+    kernel32.OpenEventW.restype = ctypes.c_void_p
+    EVENT_MODIFY_STATE, SYNCHRONIZE = 0x0002, 0x00100000
+    handle = kernel32.OpenEventW(EVENT_MODIFY_STATE | SYNCHRONIZE, False, ENGINE_QUIT_EVENT)
+    if not handle:
+        return False
+    try:
+        kernel32.SetEvent(ctypes.c_void_p(handle))
+    finally:
+        kernel32.CloseHandle(ctypes.c_void_p(handle))
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        h = kernel32.OpenEventW(SYNCHRONIZE, False, ENGINE_QUIT_EVENT)
+        if not h:
+            return True  # the engine process is gone (its event went with it)
+        kernel32.CloseHandle(ctypes.c_void_p(h))
+        time.sleep(0.25)
+    return True
 
 
 def run_legacy_gui():
@@ -420,10 +487,18 @@ def main():
     parser.add_argument("--profile", type=str, help="Apply a saved profile by name")
     parser.add_argument("--legacy-ui", action="store_true", help="Launch older CustomTkinter GUI instead of modern Web Studio")
     parser.add_argument("--background", action="store_true", help="Run silently in the background (tray & engine only, Studio window starts hidden)")
+    parser.add_argument("--quit", action="store_true", help="Quit a running NYXCORE (like Quit in the tray menu)")
+    parser.add_argument("--ui", choices=["auto", "winui", "webview", "browser"], default=None,
+                        help="Studio window: native WinUI app, WebView2 window or browser app mode (default: auto)")
 
     args = parser.parse_args()
 
-    if args.status:
+    if args.quit:
+        if request_running_quit():
+            print("[OK] NYXCORE has quit.")
+        else:
+            print("[INFO] NYXCORE isn't running.")
+    elif args.status:
         run_cli_status()
     elif args.take_control:
         handover = OlsHandoverManager()
@@ -447,7 +522,7 @@ def main():
     elif args.legacy_ui:
         run_legacy_gui()
     else:
-        run_web_studio(background=args.background)
+        run_web_studio(background=args.background, ui=args.ui)
 
 
 if __name__ == "__main__":

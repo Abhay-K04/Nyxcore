@@ -28,8 +28,8 @@ from flask import Flask, Response, jsonify, render_template, request, send_from_
 
 from ..hardware.shared_memory import SharedMemoryLighting
 from ..hardware.handover import OlsHandoverManager, ControlOwner
-from ..effects.engine import (AnimationEngine, CUSTOM_PATTERNS, EFFECT_INFO, EXCLUSIVE_EFFECTS, EXCLUSIVE_EFFECT_NAMES, OWN_COLOR_EFFECTS,
-                              STUDIO_EFFECTS,
+from ..effects.engine import (AnimationEngine, CUSTOM_PATTERNS, EFFECT_INFO, EVENT_DRIVEN_EFFECTS, EXCLUSIVE_EFFECTS,
+                              EXCLUSIVE_EFFECT_NAMES, OWN_COLOR_EFFECTS, STUDIO_EFFECTS,
                               EffectType, parse_effect_type)
 from ..effects.custom import CustomEffectError, CustomEffectManager
 from ..profiles.manager import BUILTIN_PRESET_NAMES, DEFAULT_PRESETS, LIBRARY_PRESET_NAMES, Profile, ProfileManager
@@ -185,16 +185,22 @@ def broadcast_sse(data: dict):
     if not sse_subscribers:
         return  # window closed/hidden: nobody to send to (new clients get a fresh "init" payload)
     payload = f"data: {json.dumps(data)}\n\n"
+    is_frame = data.get("type") == "frame"
     with sse_lock:
-        dead = []
         for q in sse_subscribers:
-            try:
-                q.put_nowait(payload)
-            except Exception:
-                dead.append(q)
-        for d in dead:
-            if d in sse_subscribers:
-                sse_subscribers.remove(d)
+            # A client that falls behind (window busy for a moment) keeps its subscription: removing it
+            # here used to leave the stream open but silent for good. A full queue skips a preview frame (the next one replaces it); a status message evicts the oldest entry.
+            for _ in range(3):
+                try:
+                    q.put_nowait(payload)
+                    break
+                except queue.Full:
+                    if is_frame:
+                        break
+                    try:
+                        q.get_nowait()
+                    except queue.Empty:
+                        pass
 
 
 @app.route("/")
@@ -224,10 +230,11 @@ def get_status():
     all_profiles = [p["name"] for p in all_profiles_data]
     active_colors = shm.read_current_colors() or engine.zone_colors
 
+    ols_pid = handover.get_ols_pid()  # one process scan, not two
     return jsonify({
         "owner": handover.current_owner.value,
-        "ols_running": handover.is_ols_running(),
-        "ols_pid": handover.get_ols_pid(),
+        "ols_running": ols_pid is not None,
+        "ols_pid": ols_pid,
         "ols_helper": handover.is_helper_running(),
         "effect": engine.effect_name,
         "speed": engine.speed,
@@ -301,9 +308,17 @@ def handover_take():
 
 @app.route("/api/handover/release", methods=["POST"])
 def handover_release():
-    engine.pause()
-    success = handover.handover_to_ols()
-    state_mgr.save_state({"owner": "OMEN Light Studio"})
+    # If Light Studio's background process is gone, start it first. If it can't be
+    # started, keep NYXCORE driving the keyboard instead of leaving nobody in control.
+    success = False
+    if handover.ensure_ols_started():
+        engine.pause()
+        success = handover.handover_to_ols()
+        if success:
+            state_mgr.save_state({"owner": "OMEN Light Studio"})
+        else:
+            handover.take_control()
+            engine.resume()
     broadcast_sse({
         "type": "owner",
         "owner": handover.current_owner.value,
@@ -315,6 +330,7 @@ def handover_release():
         "owner": handover.current_owner.value,
         "ols_pid": handover.get_ols_pid(),
         "ols_running": handover.is_ols_running(),
+        **({} if success else {"error": "OMEN Light Studio isn't running and couldn't be started, so NYXCORE kept control."}),
     })
 
 
@@ -537,6 +553,8 @@ def _library_payload() -> dict:
         "categories": ["Signature", "Calm", "Flow", "Energetic", "Nature", "Reactive"],
         "exclusive_effects": sorted(EXCLUSIVE_EFFECT_NAMES),
         "exclusive_owners": EXCLUSIVE_OWNERS,
+        # Dark until a key is pressed: Surprise me skips these.
+        "event_driven_effects": sorted(e.value for e in EVENT_DRIVEN_EFFECTS),
     }
 
 
@@ -585,12 +603,20 @@ def delete_custom_effect():
     deleted = custom_effects.delete(name)
     if deleted:
         effect_slots.forget(name)
+        # Profiles that used it now run Static (as the delete dialog says), so show and save them that way.
+        for pdata in profiles_mgr.get_all_profiles_data():
+            if str(pdata.get("effect", "")).lower() == name.lower() and not pdata.get("builtin"):
+                prof = profiles_mgr.load_profile(pdata["name"])
+                if prof:
+                    prof.effect = "Static"
+                    profiles_mgr.save_profile(prof)
     if deleted and engine.effect == EffectType.CUSTOM and engine.custom_effect \
             and engine.custom_effect.get("name", "").lower() == name.lower():
         engine.set_effect(EffectType.STATIC)
         state_mgr.save_state({"effect": engine.effect_name})
     payload = _library_payload()
-    payload.update({"success": deleted, "effect": engine.effect_name, **studio_lists()})
+    payload.update({"success": deleted, "effect": engine.effect_name,
+                    "profiles_data": profiles_mgr.get_all_profiles_data(), **studio_lists()})
     return jsonify(payload)
 
 
@@ -617,7 +643,10 @@ def sse_stream():
 
         try:
             while True:
-                data = q.get()
+                try:
+                    data = q.get(timeout=15)
+                except queue.Empty:
+                    data = ": keepalive\n\n"  # also finds clients that went away without closing
                 yield data
         except GeneratorExit:
             with sse_lock:
