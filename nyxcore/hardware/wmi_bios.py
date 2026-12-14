@@ -8,7 +8,7 @@ Used as a standalone fallback when elevated.
 import logging
 from typing import List, Optional, Tuple
 
-logger = logging.getLogger("omenglow.wmi")
+logger = logging.getLogger("nyxcore.wmi")
 
 CMD_LIGHTING = 0x20009
 SUB_GET_ZONE_COLORS = 0x2

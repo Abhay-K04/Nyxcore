@@ -1,7 +1,7 @@
 """
-Handover Manager for OMEN Light Studio and OmenGlow coexistence.
+Handover Manager for OMEN Light Studio and NYXCORE coexistence.
 Controls seamless transfer of keyboard lighting ownership between
-OMEN Light Studio and OmenGlow without process terminations or glitches.
+OMEN Light Studio and NYXCORE without process terminations or glitches.
 """
 
 import atexit
@@ -15,7 +15,7 @@ from typing import Optional, Callable
 
 import psutil
 
-logger = logging.getLogger("omenglow.handover")
+logger = logging.getLogger("nyxcore.handover")
 
 ntdll = ctypes.windll.ntdll
 kernel32 = ctypes.windll.kernel32
@@ -50,14 +50,12 @@ def resume_all_ols_threads(pid: int) -> bool:
 
 class ControlOwner(Enum):
     OLS = "OMEN Light Studio"
-    OMENFLUX = "OmenFLUX"
-    OMENPULSE = "OmenFLUX"
-    OMENGLOW = "OmenFLUX"
+    NYXCORE = "NYXCORE"
     STANDALONE = "Standalone (OLS Not Running)"
 
 
 class OlsHandoverManager:
-    """Manages control handover between OMEN Light Studio and OmenFLUX."""
+    """Manages control handover between OMEN Light Studio and NYXCORE."""
 
     def __init__(self, on_state_changed: Optional[Callable[[ControlOwner], None]] = None):
         self._current_owner: ControlOwner = ControlOwner.OLS
@@ -65,7 +63,7 @@ class OlsHandoverManager:
         self._process_handle: Optional[int] = None
         self._is_suspended: bool = False
         self._on_state_changed = on_state_changed
-        # True while the user wants OmenFLUX to drive the keyboard. The watchdog only
+        # True while the user wants NYXCORE to drive the keyboard. The watchdog only
         # re-suspends Light Studio in that case, so a release is never undone by it.
         self._want_control: bool = False
 
@@ -81,7 +79,7 @@ class OlsHandoverManager:
         if self._watchdog_active:
             return
         self._watchdog_active = True
-        self._watchdog_thread = threading.Thread(target=self._watchdog_loop, daemon=True, name="OmenFLUXOlsWatchdog")
+        self._watchdog_thread = threading.Thread(target=self._watchdog_loop, daemon=True, name="NyxcoreOlsWatchdog")
         self._watchdog_thread.start()
 
     def stop_watchdog(self):
@@ -93,7 +91,7 @@ class OlsHandoverManager:
 
     def _watchdog_loop(self):
         """Polls periodically to ensure LightStudio-background remains suspended
-        while OmenFLUX owns control, especially when OLS spawns late after Windows boot.
+        while NYXCORE owns control, especially when OLS spawns late after Windows boot.
         """
         while self._watchdog_active:
             try:
@@ -102,7 +100,7 @@ class OlsHandoverManager:
                     if pid:
                         # OLS process exists: ensure it is suspended
                         if not self._is_suspended or self._suspended_pid != pid:
-                            logger.info("Watchdog detected unsuspended OLS (PID %d), enforcing OmenFLUX control", pid)
+                            logger.info("Watchdog detected unsuspended OLS (PID %d), enforcing NYXCORE control", pid)
                             self.take_control()
             except Exception as e:
                 logger.debug("Watchdog check error: %s", e)
@@ -142,7 +140,7 @@ class OlsHandoverManager:
         """Take control of the keyboard lighting from OMEN Light Studio.
         
         Suspends LightStudio-background so it ceases streaming to the MMF,
-        leaving LightStudioHelper free to receive OmenGlow commands.
+        leaving LightStudioHelper free to receive NYXCORE commands.
         Guarantees that NtSuspendProcess is called at most ONCE to prevent
         thread suspend count accumulation.
         """
@@ -156,7 +154,7 @@ class OlsHandoverManager:
 
         # Avoid redundant NtSuspendProcess calls which increment suspend counts
         if self._is_suspended and self._suspended_pid == pid:
-            self._current_owner = ControlOwner.OMENFLUX
+            self._current_owner = ControlOwner.NYXCORE
             return True
 
         try:
@@ -177,7 +175,7 @@ class OlsHandoverManager:
             self._process_handle = h_proc
             self._suspended_pid = pid
             self._is_suspended = True
-            self._current_owner = ControlOwner.OMENFLUX
+            self._current_owner = ControlOwner.NYXCORE
             logger.info("Successfully took control from OLS (PID %d suspended)", pid)
 
             if self._on_state_changed:
@@ -254,7 +252,7 @@ class OlsHandoverManager:
         return self._current_owner == ControlOwner.OLS
 
     def ensure_ols_resumed(self):
-        """Safety cleanup: ensures OLS is never left suspended if OmenFLUX quits."""
+        """Safety cleanup: ensures OLS is never left suspended if NYXCORE quits."""
         self.stop_watchdog()
         if self._process_handle:
             try:

@@ -1,7 +1,7 @@
 """
 Measure what keyboard lighting writes cost on this laptop.
 
-Run from the repo root with OmenFLUX closed:
+Run from the repo root with NYXCORE closed (python main.py --quit):
     .venv\\Scripts\\python.exe tools\\perf_probe.py
 
 For a range of write rates it streams changing colours to the keyboard for a
@@ -27,9 +27,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import psutil  # noqa: E402
 
-from omenglow.hardware.handover import OlsHandoverManager  # noqa: E402
-from omenglow.hardware.power import read_power_status  # noqa: E402
-from omenglow.hardware.shared_memory import SharedMemoryLighting, MUTEX_NAME, SYNCHRONIZE  # noqa: E402
+from nyxcore.hardware.handover import OlsHandoverManager  # noqa: E402
+from nyxcore.hardware.power import read_power_status  # noqa: E402
+from nyxcore.hardware.shared_memory import SharedMemoryLighting, MUTEX_NAME, SYNCHRONIZE  # noqa: E402
 
 kernel32 = ctypes.windll.kernel32
 RATES = [10, 20, 30, 45, 60, 90]

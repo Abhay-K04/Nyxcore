@@ -1,6 +1,6 @@
 # NYXCORE — RGB Command Center
 
-*Formerly OmenFLUX.* A 4-zone RGB lighting controller for HP OMEN 16 laptops.
+*Formerly OmenFLUX.* A native Windows 4-zone RGB lighting controller for HP OMEN 16 laptops.
 
 <p align="center">
   <img src="docs/images/nyxcore_logo.png" alt="NYXCORE logo" width="100">
@@ -12,9 +12,9 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(64--bit)-0078D6?logo=windows" alt="Platform">
-  <img src="https://img.shields.io/badge/Python-3.11+-3776AB?logo=python" alt="Python">
+  <img src="https://img.shields.io/badge/UI-WinUI%203-5C2D91?logo=windows" alt="WinUI 3">
+  <img src="https://img.shields.io/badge/Engine-Python%203.11-3776AB?logo=python" alt="Python">
   <img src="https://img.shields.io/badge/Architecture-Win32%20Shared%20Memory-00E5FF" alt="Architecture">
-  <img src="https://img.shields.io/badge/RAM%20Usage-~15%20MB-success" alt="RAM">
   <img src="https://img.shields.io/badge/License-MIT-purple" alt="License">
 </p>
 
@@ -40,7 +40,7 @@
 3. [Key Features](#key-features)
 4. [Hardware 4-Zone Mapping](#hardware-4-zone-mapping)
 5. [Exclusive Signature Mode: Apex Overdrive](#exclusive-signature-mode-apex-overdrive)
-6. [Roadmap: Moving from Chromium to Native Windows App](#roadmap-moving-from-chromium-to-native-windows-app)
+6. [How It Works](#how-it-works)
 7. [CLI Reference](#cli-reference)
 8. [Building from Source](#building-from-source)
 9. [Project Structure](#project-structure)
@@ -52,32 +52,20 @@
 
 Official gaming hub software suites often consume over **1 GB of system RAM** across dozens of telemetry and background services just to control keyboard lighting.
 
-**NYXCORE** was created as an ultra-lightweight alternative (~15 MB RAM) that interacts directly with low-level Win32 Shared Memory buffers (`FourZoneLightingData`) and the ACPI WMI BIOS. It is designed to **coexist seamlessly** with official manufacturer background services without conflicts, service crashes, or restarts.
+**NYXCORE** is a lightweight alternative: a native Windows Studio app plus a small lighting engine (about 50-60 MB in the tray) that interacts directly with low-level Win32 Shared Memory buffers (`FourZoneLightingData`) and the ACPI WMI BIOS. It is designed to **coexist seamlessly** with official manufacturer background services without conflicts, service crashes, or restarts.
 
 ---
 
 ## How to Install & Run (Current Release)
 
-### Method 1: Standalone Windows Executable (Recommended)
+### Method 1: Built release (no Python needed)
 
-No Python installation required.
+1. Build it once (see [Building from Source](#building-from-source)), or copy a built `dist\` folder. It holds `NYXCORE.exe` and `studio\NyxcoreStudio.exe`, which must stay together.
+2. Run `py -3.11 setup_shortcuts.py` to add Desktop and Start Menu shortcuts, or pin `dist\NYXCORE.exe` to the taskbar.
+3. Launch `NYXCORE.exe`. It takes over the keyboard from OMEN Light Studio and opens the Studio.
+4. In the Studio's top bar: **NYXCORE / Light Studio** switches who drives the keyboard, **Hide to tray** keeps the lighting running from the tray, and **Quit** hands the keyboard back to OMEN Light Studio and exits. Start-with-Windows and close-to-tray are in **Settings**.
 
-1. **Download**:
-   - Clone or download this repository.
-   - The compiled standalone executable is located in `dist\NYXCORE.exe`.
-2. **Setup Desktop & Start Menu Shortcuts**:
-   - Run the included shortcut utility to create clean Windows Desktop and Start Menu entries:
-     ```powershell
-     py -3.11 setup_shortcuts.py
-     ```
-   - Alternatively, right-click `dist\NYXCORE.exe` and select **Pin to Taskbar** or **Create Shortcut**.
-3. **Launch**:
-   - Double-click `NYXCORE.exe` (or the desktop shortcut).
-   - NYXCORE automatically discovers the running background helper service, takes ownership, and presents the studio UI.
-4. **Startup & Background Controls**:
-   - Click **[ 🗕 BACKGROUND ]** in the header to minimize to the Windows System Tray.
-   - Click **[ 🚀 STARTUP: ON ]** to enable or disable automatic launch on Windows boot.
-   - Click **[ ✖ EXIT ]** to close NYXCORE and automatically hand lighting control back to default system services.
+An installer that bundles both parts is planned.
 
 ---
 
@@ -86,20 +74,21 @@ No Python installation required.
 **Prerequisites**:
 - Windows 10 or 11 (64-bit)
 - Python 3.10+ (tested on Python 3.11)
-- Microsoft Edge WebView2 Runtime (built into Windows 10 and 11)
+- .NET 8 SDK, to build the native Studio (no Visual Studio needed)
 
 ```powershell
 # 1. Clone the repository
-git clone https://github.com/Abhay-K04/OmenFLUX.git
-cd OmenFLUX
+git clone https://github.com/Abhay-K04/OmenFlux-Native.git
+cd OmenFlux-Native
 
-# 2. Install dependencies
+# 2. Install dependencies and build the native Studio (build\studio\NyxcoreStudio.exe)
 py -3.11 -m pip install -r requirements.txt
+powershell -ExecutionPolicy Bypass -File tools\build_studio.ps1
 
-# 3. Launch NYXCORE Studio
+# 3. Launch NYXCORE
 py -3.11 main.py
 
-# Or launch directly in silent System Tray background mode
+# Or start in the tray with the Studio hidden
 py -3.11 main.py --background
 ```
 
@@ -115,9 +104,10 @@ py -3.11 main.py --background
 - **Swap a profile's effect**: With a profile loaded, pick any effect on Studio or in the Library. The profile's colours, speed and brightness are kept, and the Library lets you save the change to your profile, save it as a new one, or revert.
 - **Library Tab**: Browse every effect and profile, filter by mood (Calm, Flow, Energetic, Nature, Reactive) or by Classic / New / Yours, and search.
 - **Custom Effects and Profiles**: Build your own effect from a pattern (pulse, wave, chase, flash, cycle, twinkle) and 2-6 colours, or a profile from any effect with four zone colours, speed and brightness. Copy a built-in profile to tweak it. Custom effects are saved in `%APPDATA%\OmenFLUX\custom_effects.json`.
-- **Chroma Studio with Lighter Colors**: Circular HSV color canvas with an intelligent palette randomizer that generates pastel, tint, accent, and neon colorways.
+- **Chroma**: Circular HSV colour wheel, palette chips and *Random colors*. *Surprise me* picks from the whole Library, the palettes and your profiles.
+- **Native Windows Studio**: A WinUI 3 app with Studio and Library tabs, a dark theme and the NYXCORE Orbitron wordmark. It closes itself 15 s after you hide it to the tray, so only the small engine stays in memory.
 - **Photorealistic Virtual Keyboard**: Interactive 3D keycaps with physical typing feedback, WASD cluster callout, and translucent underglow diffusion.
-- **Deep Power Optimization**: Dynamic sleep throttling (100 ms) during static states to allow CPU C-states and preserve laptop battery life.
+- **Battery-aware pacing**: 60 fps on AC and on battery, 24 fps at 40% battery or less, 15 fps at 20% or in Battery Saver. Static lighting sleeps between changes.
 - **System Tray Integration**: Quiet background daemon with quick-access menu for switching profiles, taking control, or exiting.
 
 ---
@@ -164,30 +154,24 @@ Exclusive to the **Apex Vanguard** profile, **Apex Overdrive** is an interactive
 
 ---
 
-## Roadmap: Moving from Chromium to Native Windows App
+## How It Works
 
-### Current Implementation (Native WebView2 Window)
-NYXCORE runs a local Flask backend (`127.0.0.1:54321`) and shows the Studio in its **own native window** hosted by the Evergreen **Microsoft Edge WebView2** runtime (through `pywebview`). No browser window is launched.
+NYXCORE has two parts:
 
-- **Close to tray**: closing the window keeps lighting running from the tray icon. Change this in **Settings → When I close the window**.
-- **Single instance**: launching NYXCORE again (or *Open Studio* in the tray) brings the existing window back instead of starting a second copy.
-- **`--background`** starts with the window hidden; the tray's *Open Studio* shows it.
-- Dark title bar that matches the app on Windows 10/11.
-- If `pywebview` or the WebView2 runtime is missing, NYXCORE falls back to the previous Edge/Chrome `--app` window (errors are logged to `%APPDATA%\OmenFLUX\native_window_error.log`), and then to the legacy CustomTkinter UI.
+| Part | What it does |
+|:---|:---|
+| **Engine** (`NYXCORE.exe` / `main.py`, Python) | Animation engine, OMEN Light Studio handover, tray icon, battery pacing, and a local API on `127.0.0.1:54321`. Writes zone colours to the `FourZoneLightingData` shared memory that OMEN's LightStudioHelper applies to the keyboard (WMI BIOS as a fallback). |
+| **Studio** (`studio\NyxcoreStudio.exe`, C# / WinUI 3) | The window. The engine starts it and hands it the API port and a per-launch token through its environment. It talks only to that API and shows live state over a Server-Sent Events stream. |
 
-### Planned Transition to a Pure Native Windows App
+- The API answers only on 127.0.0.1, refuses requests from web pages, and needs the per-launch token on every call.
+- **Close to tray**: closing the window keeps the lighting running from the tray icon (change it in **Settings**). The Studio process exits 15 s later and comes back in about a second from the tray's *Open Studio*.
+- **Single instance**: launching NYXCORE again brings the existing Studio back.
+- Settings and profiles stay in `%APPDATA%\OmenFLUX` (and `%APPDATA%\OmenGlow\profiles`) from before the rename, so nothing is lost.
 
-To make NYXCORE a 100% native Windows desktop application, the following architectural upgrades are planned:
-
-| Approach | Technology Stack | Benefits | Status |
-|:---|:---|:---|:---:|
-| **Option A (Short-Term)** | **Native WebView2 Wrapper** (`pywebview`) | Uses Windows' built-in Evergreen WebView2 runtime. Eliminates external browser window launches; native window, snap layouts and tray behaviour. | Done |
-| **Option B (Long-Term)** | **Tauri v2 (Rust Backend + Native Webview)** | Replaces Python + Flask with a compiled Rust binary communicating directly with Win32 Shared Memory. Drops executable size to ~4 MB and RAM usage to under 10 MB with instantaneous cold start. | Researching |
-| **Option C (Full Native)** | **C++ / WinUI 3 / DirectX 12** | Complete pure-native rewrite with Direct2D/DirectX keycap rendering and zero web runtime dependencies. | Under Consideration |
-
-### Additional Planned Features
+### Planned
+- [ ] **Installer** that ships the engine and the Studio together.
 - [ ] **WASAPI Audio Loopback Visualizer**: Direct Windows Core Audio capture for real-time sound-reactive spectrum visualization.
-- [ ] **External Peripheral Support (OpenRGB Integration)**: Synchronize lighting with external USB keyboards (ASUS TUF, Razer, Corsair) and mice.
+- [ ] **External Peripheral Support (OpenRGB Integration)**: Synchronize lighting with external USB keyboards and mice.
 - [ ] **Per-Key RGB Mapping**: Expanded LED array support for flagship OMEN models featuring 100+ addressable keys.
 - [ ] **Game State Integration**: Health bar, ammo counter, and Discord mute status lighting alerts.
 
@@ -212,55 +196,52 @@ py main.py --release
 
 # Silent background execution (tray only, Studio window starts hidden)
 py main.py --background
+
+# Quit a running NYXCORE cleanly (like Quit in the tray)
+py main.py --quit
 ```
 
 ---
 
 ## Building from Source
 
-To compile the standalone `.exe` using PyInstaller:
+Build the engine and the Studio into `dist\` (needs Python with `requirements.txt` and the .NET 8 SDK):
 
 ```powershell
 py -3.11 -m pip install -r requirements.txt
-py -3.11 -m PyInstaller --noconfirm NYXCORE.spec
+powershell -ExecutionPolicy Bypass -File tools\build_release.ps1
 ```
 
-The compiled binary will be placed at `dist\NYXCORE.exe`.
+This produces `dist\NYXCORE.exe` and `dist\studio\NyxcoreStudio.exe`. To build only the Studio, run `tools\build_studio.ps1` (output: `build\studio\`).
 
 ---
 
 ## Project Structure
 
 ```text
-OmenFLUX/
-├── main.py                     # Primary entrypoint & CLI dispatcher
+OmenFlux-Native/
+├── main.py                     # Entry point & CLI (starts engine, API, tray and the Studio)
 ├── setup_shortcuts.py          # Windows Desktop, Start Menu & Registry setup
-├── NYXCORE.spec               # PyInstaller standalone build configuration
-├── requirements.txt            # Python package dependencies
-├── README.md                   # Project documentation
+├── NYXCORE.spec                # PyInstaller build of the engine
+├── requirements.txt            # Python dependencies
 ├── LICENSE                     # MIT License
-├── docs/
-│   └── images/                 # Documentation screenshots and previews
-└── omenglow/                   # Core application package
-    ├── assets/                 # Icons, emblems, and graphic assets
-    ├── effects/
-    │   ├── engine.py           # 60 FPS animation engine & effects routines
-    │   └── custom.py           # Custom (user-made) effects storage and validation
-    ├── hardware/
-    │   ├── shared_memory.py    # Win32 Memory-Mapped File IPC pipeline
-    │   ├── handover.py         # Process suspension and handover controller
-    │   └── wmi_bios.py         # Fallback WMI ACPI BIOS communication
-    ├── profiles/
-    │   └── manager.py          # Profile JSON persistence and preset manager
-    ├── native_window.py        # Native WebView2 Studio window (pywebview), tray/close behaviour
-    ├── ui/                     # Fallback desktop GUI components
-    └── web/                    # Modern Studio Web UI
-        ├── server.py           # Flask REST API and live state broadcaster
-        ├── templates/
-        │   └── index.html      # Desktop studio interface
-        └── static/
-            ├── css/            # Studio theme (dark, system fonts)
-            └── js/             # Frontend logic, Library tab, keyboard model, and color wheel
+├── docs/images/                # Screenshots
+├── tools/
+│   ├── build_studio.ps1        # Builds the native Studio (WinUI 3)
+│   ├── build_release.ps1       # Builds engine + Studio into dist\
+│   └── perf_probe.py           # Hardware write-cost probe
+├── tests/                      # pytest (runs on any OS with stubs)
+├── native/NyxcoreStudio/       # Native Studio: C#, .NET 8, WinUI 3 (Windows App SDK 1.8)
+└── nyxcore/                    # Engine package
+    ├── assets/                 # Logo and icons
+    ├── api/server.py           # Local Flask API and live state stream
+    ├── effects/                # Animation engine and custom effects
+    ├── hardware/               # Shared memory, OLS handover, WMI BIOS, power status
+    ├── profiles/manager.py     # Profiles and presets
+    ├── recents.py              # Recent effects/profiles slots on Studio
+    ├── state.py                # Settings persistence
+    ├── tray.py                 # Tray icon and menu
+    └── winui_studio.py         # Starts and manages the native Studio process
 ```
 
 ---

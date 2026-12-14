@@ -1,5 +1,5 @@
 """
-OmenGlow State & Settings Persistence Manager
+NYXCORE state and settings persistence
 Persists active lighting profile, custom colors, effect parameters, and autostart configuration.
 """
 
@@ -10,7 +10,7 @@ import sys
 from typing import Dict, List, Optional, Tuple
 import winreg
 
-logger = logging.getLogger("omenglow.state")
+logger = logging.getLogger("nyxcore.state")
 
 REG_RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 APP_NAME = "NYXCORE"
@@ -52,7 +52,7 @@ class StateManager:
                 [255, 220, 0],
                 [140, 0, 255]
             ],
-            "owner": "OmenFLUX",
+            "owner": "NYXCORE",
             "autostart": False,
             "close_to_tray": True
         }
