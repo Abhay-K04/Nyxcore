@@ -1,5 +1,5 @@
 /**
- * OmenFLUX — Studio controller
+ * NYXCORE — Studio controller
  * Live stream (SSE), REST calls, zones, colour, effects, profiles, settings.
  * Every /api call gets the per-launch token from the fetch wrapper in index.html.
  */
@@ -383,7 +383,7 @@ function setupEventListeners() {
             const data = await res.json();
             updateAutostartDisplay(data.autostart);
             if (data.success === false) toast("Couldn't change the startup setting", "error");
-            else toast(data.autostart ? "OmenFLUX will start with Windows" : "OmenFLUX won't start with Windows");
+            else toast(data.autostart ? "NYXCORE will start with Windows" : "NYXCORE won't start with Windows");
         } catch (err) {
             console.error("Failed to toggle autostart:", err);
             updateAutostartDisplay(!want);
@@ -413,7 +413,7 @@ function setupEventListeners() {
 
     $("btnExitApp").addEventListener("click", async () => {
         const ok = await confirmDialog({
-            title: "Quit OmenFLUX?",
+            title: "Quit NYXCORE?",
             text: "Lighting effects stop and control goes back to OMEN Light Studio.",
             okLabel: "Quit"
         });
@@ -439,7 +439,7 @@ function updateNativeUi() {
     const row = $("closeBehaviourRow");
     if (row) row.hidden = !native;
     const about = $("aboutLine");
-    if (about) about.textContent = native ? "OmenFLUX · native window (WebView2)" : "OmenFLUX · browser window";
+    if (about) about.textContent = native ? "NYXCORE · native window (WebView2)" : "NYXCORE · browser window";
 }
 
 function normaliseHex(value) {
@@ -567,11 +567,11 @@ function updateHandoverDisplay(owner, olsRunning, olsPid) {
     if (owner && String(owner).toUpperCase().includes("STANDALONE")) {
         pill.classList.add("is-off");
         label.textContent = "Light Studio not running";
-        pill.title = "OMEN Light Studio isn't running, so OmenFLUX drives the keyboard on its own.";
+        pill.title = "OMEN Light Studio isn't running, so NYXCORE drives the keyboard on its own.";
     } else if (inControl) {
         pill.classList.add("is-paused");
         label.textContent = "Light Studio paused";
-        pill.title = `OMEN Light Studio's background service is paused while OmenFLUX is in control${pidText}.`;
+        pill.title = `OMEN Light Studio's background service is paused while NYXCORE is in control${pidText}.`;
     } else {
         pill.classList.add("is-active");
         label.textContent = "Light Studio in control";
@@ -595,7 +595,7 @@ async function takeControl() {
         const res = await fetch("/api/handover/take", { method: "POST" });
         const data = await res.json();
         updateHandoverDisplay(data.owner, true, data.ols_pid || currentOlsPid);
-        toast("OmenFLUX is in control");
+        toast("NYXCORE is in control");
     } catch (e) {
         console.error("Take control failed:", e);
         toast("Couldn't take control of the keyboard", "error");

@@ -88,13 +88,13 @@ class OmenSystemTray:
         menu = pystray.Menu(
             pystray.MenuItem("Open Studio", lambda icon, item: self.on_open_studio(), default=True),
             pystray.Menu.SEPARATOR,
-            pystray.MenuItem("⚡ Take Control (OmenFLUX)", lambda icon, item: self.on_take_control()),
+            pystray.MenuItem("⚡ Take Control (NYXCORE)", lambda icon, item: self.on_take_control()),
             pystray.MenuItem("🔄 Handover to OMEN Light Studio", lambda icon, item: self.on_release_ols()),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("Presets", pystray.Menu(*preset_items)),
             pystray.MenuItem("Exclusive", pystray.Menu(*exclusive_items)),
             pystray.Menu.SEPARATOR,
-            pystray.MenuItem("Exit OmenFLUX", lambda icon, item: self._handle_exit()),
+            pystray.MenuItem("Exit NYXCORE", lambda icon, item: self._handle_exit()),
         )
         return menu
 
@@ -111,9 +111,9 @@ class OmenSystemTray:
         """Start system tray icon in detached thread."""
         try:
             self._icon = pystray.Icon(
-                "OmenFLUX",
+                "NYXCORE",
                 self._image,
-                "OmenFLUX — OMEN 16 RGB Studio",
+                "NYXCORE — RGB Command Center",
                 menu=self._create_menu(),
             )
             self._icon.run_detached()

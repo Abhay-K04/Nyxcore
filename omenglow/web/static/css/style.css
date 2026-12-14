@@ -1,5 +1,5 @@
 /* ==========================================================================
-   OmenFLUX Studio — theme
+   NYXCORE Studio — theme
    Dark graphite surfaces, one cyan accent, system fonts (works offline).
    ========================================================================== */
 
@@ -139,10 +139,10 @@ ul { list-style: none; }
 }
 
 .brand-logo {
-    width: 30px;
-    height: 30px;
-    border-radius: 8px;
+    width: 32px;
+    height: 32px;
     flex: none;
+    filter: drop-shadow(0 0 6px rgba(139, 92, 255, 0.35));
 }
 
 .brand-text {
@@ -152,24 +152,34 @@ ul { list-style: none; }
     line-height: 1.15;
 }
 
+/* NYXCORE wordmark: wide italic caps, chrome "NYX" and neon "CORE". */
 .brand-name {
     font-family: var(--font-display);
     font-size: 16px;
-    font-weight: 600;
-    letter-spacing: 0.2px;
+    font-weight: 800;
+    font-style: italic;
+    letter-spacing: 0.12em;
     white-space: nowrap;
+    padding-right: 3px;
+    background: linear-gradient(180deg, #FFFFFF 0%, #AEB6C6 50%, #6B7386 53%, #E3E7EF 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
 }
 
 .brand-name strong {
     font-weight: 800;
-    background: linear-gradient(90deg, var(--accent), var(--violet));
+    background: linear-gradient(90deg, #00F0FF, #8B5CFF 55%, #FF2E7E);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
 }
 
 .brand-sub {
-    font-size: 11.5px;
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
     color: var(--text-3);
     white-space: nowrap;
     overflow: hidden;
