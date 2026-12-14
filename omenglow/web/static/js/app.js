@@ -1012,7 +1012,31 @@ function renderProfilesList(profiles) {
 
         listEl.appendChild(li);
     });
+    fitProfilesGrid();
 }
+
+/** Size the profile grid so every profile is visible at once (no scrolling) in the two-column layout. */
+const MIN_PROFILE_ROW = 40;
+function fitProfilesGrid() {
+    const grid = $("profilesVault");
+    if (!grid) return;
+    // Size rows for the whole list, so a search doesn't blow the few matches up to fill the panel.
+    const n = Math.max(grid.children.length, cachedProfilesData.length);
+    const width = grid.clientWidth;
+    const height = grid.clientHeight;
+    let cols = Math.max(2, Math.floor((width + 6) / (138 + 6)));
+    let rows = Math.max(1, Math.ceil(n / cols));
+    // Wide but short panels: add columns (down to ~118px cards) until the rows fit.
+    while (rows > 1 && (height - (rows - 1) * 6) / rows < MIN_PROFILE_ROW && (width + 6) / (cols + 1) - 6 >= 118) {
+        cols += 1;
+        rows = Math.ceil(n / cols);
+    }
+    grid.style.setProperty("--profile-cols", cols);
+    grid.style.setProperty("--profile-rows", rows);
+    grid.classList.toggle("is-crowded", height > 0 && (height - (rows - 1) * 6) / rows < MIN_PROFILE_ROW);
+}
+
+window.addEventListener("resize", fitProfilesGrid);
 
 async function requestDeleteProfile(name) {
     const ok = await confirmDialog({

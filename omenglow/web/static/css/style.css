@@ -453,7 +453,7 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bo
     font-size: 12px;
     font-weight: 600;
     color: var(--text-2);
-    margin: 16px 0 8px;
+    margin: 12px 0 6px;
 }
 
 .badge {
@@ -930,7 +930,7 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bo
 
 .color-body {
     display: grid;
-    grid-template-columns: clamp(118px, 9.5vw, 150px) minmax(0, 1fr);
+    grid-template-columns: clamp(104px, min(8vw, 15vh), 150px) minmax(0, 1fr);
     gap: 16px;
     align-items: center;
 }
@@ -988,7 +988,7 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bo
 
 .palette-grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 6px;
 }
 
@@ -1013,7 +1013,7 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bo
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 8px;
-    margin-top: 14px;
+    margin-top: 12px;
 }
 
 /* ==========================================================================
@@ -1041,25 +1041,33 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bo
 .profiles-grid {
     flex: 1 1 auto;
     min-height: 0;
-    overflow-y: auto;
+    overflow: hidden;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(146px, 1fr));
-    grid-auto-rows: min-content;
-    gap: 8px;
+    grid-template-columns: repeat(var(--profile-cols, 4), minmax(0, 1fr));
+    grid-template-rows: repeat(var(--profile-rows, 5), minmax(0, 1fr));
+    gap: 6px;
     padding: 3px;
     margin: -3px;
+}
+/* Fallback when the window is too short for every profile: scroll instead of squashing. */
+.profiles-grid.is-crowded {
+    overflow-y: auto;
+    grid-template-rows: none;
+    grid-auto-rows: 52px;
 }
 
 .profile-item { position: relative; min-width: 0; }
 
 .profile-card {
     width: 100%;
-    min-height: 64px;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    gap: 10px;
-    padding: 9px 8px 8px;
+    gap: 3px;
+    padding: 5px 8px;
     border-radius: var(--radius-sm);
     background: var(--surface-2);
     border: 1px solid var(--border);
@@ -1097,6 +1105,7 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bo
 }
 
 .profile-name {
+    line-height: 1.15;
     font-size: 12px;
     font-weight: 650;
     color: var(--text);
@@ -1106,6 +1115,7 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bo
 }
 
 .profile-effect {
+    line-height: 1.15;
     font-size: 11px;
     font-weight: 600;
     color: var(--accent);
@@ -1123,7 +1133,8 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bo
     transition: opacity 0.2s, height 0.2s;
 }
 .profile-card:hover .profile-bar,
-.profile-card.active .profile-bar { opacity: 1; height: 4px; }
+.profile-card.active .profile-bar { opacity: 1; }
+.profile-bar { flex: none; }
 
 .profile-custom-tag {
     color: var(--violet);
@@ -1275,6 +1286,7 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bo
     .workspace { grid-template-columns: minmax(0, 1fr); }
     .effects-grid, .profiles-grid { overflow: visible; }
     .effects-grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); grid-template-rows: none; grid-auto-rows: 84px; }
+    .profiles-grid { grid-template-columns: repeat(auto-fill, minmax(146px, 1fr)); grid-template-rows: none; grid-auto-rows: 60px; }
     .profiles-card { min-height: 0; }
     .color-body { grid-template-columns: 150px minmax(0, 1fr); }
 }
@@ -1283,7 +1295,7 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bo
     .topbar { grid-template-columns: auto 1fr; }
     .owner-control { grid-column: 1 / -1; grid-row: 2; justify-content: center; }
     .sliders { grid-template-columns: 1fr; }
-    .palette-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .palette-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 /* Short windows: let the whole page scroll rather than squash the cards. */
@@ -1312,7 +1324,6 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bo
     .palmrest-touchpad { height: 20px; }
     .profiles-card { min-height: 150px; }
     .effects-card { min-height: 180px; }
-    .color-body { grid-template-columns: 112px minmax(0, 1fr); }
     .subhead { margin: 10px 0 6px; }
     .palette-chip { padding: 6px 8px; gap: 4px; }
     .button-row { margin-top: 10px; }
