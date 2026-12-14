@@ -88,21 +88,21 @@ EFFECT_INFO: Dict[str, Tuple[str, str]] = {
     "Spectrum Cycle": ("Flow", "Cycles through every hue of the rainbow."),
     "Heartbeat": ("Energetic", "A double pulse, like a heartbeat."),
     "Knight Rider Scanner": ("Energetic", "A beam sweeps left and right."),
-    "Prismatic Aurora": ("Nature", "Drifting greens, teals and violets like the northern lights."),
+    "Prismatic Aurora": ("Nature", "Shimmering northern-lights ribbons that drift around each zone's colour."),
     "Plasma Pulse": ("Flow", "Your colours ripple and shift like plasma."),
     "Cyber Glitch": ("Energetic", "Glitchy strobes and digital snaps."),
     "Cosmic Starlight": ("Calm", "Zones twinkle at random like stars."),
     "Binary Cascade": ("Energetic", "Fast falling data streams."),
-    "Solar Flare": ("Nature", "Flickering fire in reds, oranges and gold."),
+    "Solar Flare": ("Nature", "Turbulent flickering flames in the profile's colours, flaring white-hot at the peaks."),
     "Reactive Ripple": ("Reactive", "Each zone lights up when you press a key in it."),
     "Lava Lamp": ("Calm", "Your colours slowly blend into each other like wax in a lava lamp."),
-    "Police Lights": ("Energetic", "Red and blue emergency flashes, left versus right."),
-    "Thunderstorm": ("Nature", "Dim storm clouds broken by sudden lightning strikes."),
+    "Police Lights": ("Energetic", "Emergency double flashes, left half versus right half, in the profile's colours."),
+    "Thunderstorm": ("Nature", "Dim storm clouds in the profile's colours, broken by sudden lightning strikes."),
     "Sunrise Drift": ("Nature", "Night blue slowly warms to sunrise orange and back."),
     "Neon Sign": ("Energetic", "Steady neon tubes that buzz and flicker now and then."),
     "Dual Tone": ("Flow", "Zones 1-2 and 3-4 swap colours with a smooth crossfade."),
     "Shockwave": ("Reactive", "Each key press sends a ring of light out from its zone across the keyboard."),
-    "Typing Heat": ("Reactive", "The faster you type, the hotter it glows: cool blue at rest, white-hot at full speed."),
+    "Typing Heat": ("Reactive", "The faster you type, the hotter it glows: a dim ember of your colours at rest, white-hot at full speed."),
     "Key Heatmap": ("Reactive", "Zones you type in most glow brighter and slowly cool down when you stop."),
     "Chameleon": ("Reactive", "Every key press nudges all your colours a step around the colour wheel."),
     "Center Burst": ("Energetic", "Light bursts from the middle of the keyboard out to both edges."),
@@ -186,10 +186,9 @@ TARGET_MISS = (255, 0, 20)
 TARGET_COMBO_TIMEOUT = 4.0      # seconds without a hit before the combo resets
 
 # Effects that draw from their own palette instead of the profile's zone colours.
-OWN_COLOR_EFFECTS = frozenset({
-    "Spectrum Cycle", "Prismatic Aurora", "Solar Flare", "Police Lights", "Thunderstorm",
-    "Sunrise Drift", "Typing Heat",
-})
+# Only the two whose look *is* their palette (a rainbow, a sunrise) keep it; the rest
+# (Aurora, Solar Flare, Police Lights, Thunderstorm, Typing Heat) run on the profile's colours.
+OWN_COLOR_EFFECTS = frozenset({"Spectrum Cycle", "Sunrise Drift"})
 
 # O-M-E-N in Morse code as on/off units: dot = 1 on, dash = 3 on, 1 off inside a letter,
 # 3 off between letters and 7 off before it repeats.
@@ -230,6 +229,15 @@ def hsv_to_rgb255(h: float, s: float, v: float) -> Tuple[int, int, int]:
 
 def rgb_to_hsv(r: int, g: int, b: int) -> Tuple[float, float, float]:
     return colorsys.rgb_to_hsv(r / 255.0, g / 255.0, b / 255.0)
+
+
+def vivid(c: Tuple[int, int, int]) -> Tuple[float, float, float]:
+    """The same hue at full strength (brightest channel 255), so dim profile colours still glow."""
+    m = max(c)
+    if m <= 0:
+        return (0.0, 0.0, 0.0)
+    k = 255.0 / m
+    return (c[0] * k, c[1] * k, c[2] * k)
 
 
 def interpolate_rgb(c1: Tuple[int, int, int], c2: Tuple[int, int, int], t: float) -> Tuple[int, int, int]:
@@ -814,9 +822,12 @@ class AnimationEngine:
             for i in range(4):
                 wave1 = (math.sin(scaled_t * 1.2 + i * 0.8) + 1.0) / 2.0
                 wave2 = (math.sin(scaled_t * 0.7 - i * 1.3) + 1.0) / 2.0
-                hue = (0.38 + wave1 * 0.20 + wave2 * 0.22) % 1.0
-                sat = 0.95
-                val = (0.20 + 0.80 * (wave1 * 0.6 + wave2 * 0.4)) * bri
+                # Ribbons shimmer around each zone's own hue instead of a fixed green-violet band.
+                h0, s0, _ = rgb_to_hsv(*self.zone_colors[i])
+                hue = (h0 + (wave1 - 0.5) * 0.12 + (wave2 - 0.5) * 0.10) % 1.0
+                sat = max(0.55, min(1.0, s0 * (0.85 + 0.15 * wave2)))
+                crest = wave1 * 0.6 + wave2 * 0.4
+                val = (0.15 + 0.85 * crest ** 1.4) * bri
                 frames.append(hsv_to_rgb255(hue, sat, val))
             return frames
 
@@ -901,10 +912,11 @@ class AnimationEngine:
                     + 0.07 * math.sin(scaled_t * 24.6 + i * 4.1)
                 )
                 heat = max(0.1, min(1.0, flicker))
-                r = int(255 * heat)
-                g = int(min(255, 30 + 190 * (heat ** 1.8)))
-                b = int(min(255, 10 + 60 * (heat ** 3.0)))
-                frames.append((int(r * bri), int(g * bri), int(b * bri)))
+                # The zone's colour burns brighter with the heat and flares toward white at the peaks.
+                col = interpolate_rgb(vivid(self.zone_colors[i]), (255, 250, 230),
+                                      max(0.0, heat - 0.72) / 0.28 * 0.5)
+                lvl = (0.08 + 0.92 * heat ** 1.5) * bri
+                frames.append((int(col[0] * lvl), int(col[1] * lvl), int(col[2] * lvl)))
             return frames
 
         # 13. AUDIO PULSE (Ambient): Rhythmic acoustic throb modeling bass tempo
@@ -1030,15 +1042,12 @@ class AnimationEngine:
 
         elif self.effect == EffectType.POLICE:
             phase = int(scaled_t * 6) % 12
-            red, blue = (255, 0, 20), (0, 40, 255)
             left_on = phase in (0, 2)
             right_on = phase in (6, 8)
             frames = []
             for i in range(4):
-                if i < 2:
-                    c, on = red, left_on
-                else:
-                    c, on = blue, right_on
+                c = vivid(self.zone_colors[i])
+                on = left_on if i < 2 else right_on
                 lvl = (1.0 if on else 0.04) * bri
                 frames.append((int(c[0] * lvl), int(c[1] * lvl), int(c[2] * lvl)))
             return frames
@@ -1053,10 +1062,13 @@ class AnimationEngine:
             frames = []
             for i in range(4):
                 cloud = 0.12 + 0.08 * (math.sin(scaled_t * 0.6 + i * 1.4) + 1.0) / 2.0
+                c = vivid(self.zone_colors[i])
                 if now < self._flash_until[i]:
-                    frames.append((int(230 * bri), int(235 * bri), int(255 * bri)))
+                    # Lightning is near-white with a hint of the cloud colour.
+                    f = interpolate_rgb(c, (235, 240, 255), 0.8)
+                    frames.append((int(f[0] * bri), int(f[1] * bri), int(f[2] * bri)))
                 else:
-                    frames.append((int(40 * cloud * bri), int(60 * cloud * bri), int(255 * cloud * bri)))
+                    frames.append((int(c[0] * cloud * bri), int(c[1] * cloud * bri), int(c[2] * cloud * bri)))
             return frames
 
         elif self.effect == EffectType.SUNRISE:
@@ -1160,17 +1172,14 @@ class AnimationEngine:
             ease = 1.0 - math.exp(-dt * (4.0 if target > self._typing_heat else 0.8))
             self._typing_heat += (target - self._typing_heat) * ease
             h = self._typing_heat
-            stops = [(0.0, (0, 70, 255)), (0.3, (0, 220, 200)), (0.55, (255, 200, 0)),
-                     (0.8, (255, 50, 0)), (1.0, (255, 235, 220))]
-            col = stops[-1][1]
-            for (p0, c0), (p1, c1) in zip(stops, stops[1:]):
-                if h <= p1:
-                    col = interpolate_rgb(c0, c1, (h - p0) / (p1 - p0))
-                    break
+            # Each zone glows in its own colour: a dim ember at rest, brighter and faster-shimmering
+            # as you speed up, and white-hot at full speed.
+            white = max(0.0, h - 0.7) / 0.3 * 0.65
             frames = []
             for i in range(4):
+                col = interpolate_rgb(vivid(self.zone_colors[i]), (255, 240, 225), white)
                 shimmer = 0.85 + 0.15 * math.sin(st * (2.0 + 10.0 * h) + i * 1.3)
-                frames.append(scale(col, (0.35 + 0.65 * h) * shimmer))
+                frames.append(scale(col, (0.22 + 0.78 * h) * shimmer))
             return frames
 
         if self.effect == EffectType.HEATMAP:

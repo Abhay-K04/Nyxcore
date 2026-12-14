@@ -1649,3 +1649,12 @@ input[type="color"]:focus-visible { outline: 2px solid var(--accent); outline-of
 .edit-bar-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .profile-effect.is-edited { color: var(--accent); font-style: italic; }
 .lib-desc.is-edited { color: var(--accent); }
+
+/* An exclusive profile is running: its effect is locked, so the other effects look unavailable. */
+body.effect-locked .effect-tile:not(.active):not(.is-exclusive),
+body.effect-locked #libEffectsGrid .lib-item .lib-main {
+    opacity: 0.42;
+    cursor: not-allowed;
+}
+body.effect-locked .effect-tile:not(.active):hover { transform: none; }
+body.effect-locked #btnRandomizeFull { opacity: 0.42; cursor: not-allowed; }
