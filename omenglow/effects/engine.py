@@ -64,6 +64,10 @@ class EffectType(Enum):
     # Rhythm effects
     CENTER_BURST = "Center Burst"
     MORSE = "Morse Code"
+    # Exclusive signature effects: each belongs to one built-in profile and is never listed on its own
+    ECLIPSE = "Eclipse Protocol"
+    RIFT = "Rift Engine"
+    DRAGONFIRE = "Dragonfire"
     # A user-made effect from the Library; its definition lives in AnimationEngine.custom_effect
     CUSTOM = "Custom"
 
@@ -150,7 +154,30 @@ EFFECT_ALIASES: Dict[str, EffectType] = {
 KEY_EFFECTS = frozenset({
     EffectType.REACTIVE, EffectType.APEX_OVERDRIVE, EffectType.SHOCKWAVE,
     EffectType.TYPING_HEAT, EffectType.HEATMAP, EffectType.CHAMELEON,
+    EffectType.ECLIPSE, EffectType.RIFT, EffectType.DRAGONFIRE,
 })
+
+# Exclusive effects and the one profile each belongs to. They stay out of the effect lists,
+# the Library, custom profiles and the randomizer, and use their own fixed colours.
+EXCLUSIVE_EFFECTS: Dict[EffectType, str] = {
+    EffectType.APEX_OVERDRIVE: "Apex Vanguard",
+    EffectType.ECLIPSE: "Phantom Eclipse",
+    EffectType.RIFT: "Dimension Rift",
+    EffectType.DRAGONFIRE: "Dragon's Breath",
+}
+EXCLUSIVE_EFFECT_NAMES = frozenset(e.value for e in EXCLUSIVE_EFFECTS)
+
+# Signature palettes used only by the exclusive effects.
+ECLIPSE_UMBRA = (22, 0, 54)
+ECLIPSE_VIOLET = (110, 0, 255)
+ECLIPSE_CORONA = (255, 226, 170)
+ECLIPSE_FLARE = (255, 0, 170)
+RIFT_ALPHA = (0, 255, 190)      # teal dimension
+RIFT_OMEGA = (255, 0, 60)       # infrared dimension
+RIFT_TEAR = (205, 160, 255)
+DRAGON_SMOKE = (6, 34, 20)
+DRAGON_JADE = (0, 255, 110)
+DRAGON_GOLD = (255, 190, 0)
 
 # O-M-E-N in Morse code as on/off units: dot = 1 on, dash = 3 on, 1 off inside a letter,
 # 3 off between letters and 7 off before it repeats.
@@ -1042,6 +1069,9 @@ class AnimationEngine:
             lvl = (1.0 if MORSE_UNITS[unit] else 0.06) * bri
             return [(int(r * lvl), int(g * lvl), int(b * lvl)) for (r, g, b) in self.zone_colors]
 
+        elif self.effect in (EffectType.ECLIPSE, EffectType.RIFT, EffectType.DRAGONFIRE):
+            return self._compute_exclusive_frame(scaled_t, bri)
+
         elif self.effect == EffectType.CUSTOM:
             return self._compute_custom_frame(scaled_t, bri)
 
@@ -1117,6 +1147,92 @@ class AnimationEngine:
             h0, s0, v0 = rgb_to_hsv(*self.zone_colors[i])
             breathe = 0.85 + 0.15 * math.sin(st * 1.2 + i)
             frames.append(hsv_to_rgb255((h0 + self._hue_shift) % 1.0, max(0.6, s0), max(0.5, v0) * breathe * bri))
+        return frames
+
+    def _press_flash(self, zone: int, now: float, length: float) -> float:
+        """0..1 glow for a zone pressed in the last `length` seconds (time-based, any frame rate)."""
+        dt = now - self._zone_press_times[zone]
+        return math.exp(-dt * 4.0 / length) if 0.0 <= dt < length else 0.0
+
+    def _compute_exclusive_frame(self, st: float, bri: float) -> List[Tuple[int, int, int]]:
+        """Exclusive signature effects. Pure functions of time and key presses, so they look
+        the same at any frame rate. Zone colours are ignored: each has its own palette."""
+        now = time.perf_counter()
+
+        def out(c, lvl=1.0):
+            return (int(min(255, c[0] * lvl) * bri), int(min(255, c[1] * lvl) * bri), int(min(255, c[2] * lvl) * bri))
+
+        if self.effect == EffectType.ECLIPSE:
+            # A dark moon drifts across the keyboard. Uncovered zones burn with a violet-gold
+            # corona, the covered zone drops to umbra with a magenta rim, and a diamond-ring
+            # flash fires at totality. Key presses throw a corona flare from their zone.
+            phase = (st / 7.0) % 1.0
+            moon = -1.2 + 5.4 * phase
+            totality = math.exp(-((moon - 1.5) ** 2) * 60.0)
+            frames = []
+            for i in range(4):
+                d = abs(i - moon)
+                cover = max(0.0, min(1.0, 1.15 - d)) ** 1.5
+                shimmer = 0.5 + 0.5 * math.sin(st * 2.3 + i * 1.7)
+                corona = interpolate_rgb(ECLIPSE_VIOLET, ECLIPSE_CORONA, 0.35 + 0.45 * shimmer)
+                col = interpolate_rgb(corona, ECLIPSE_UMBRA, cover)
+                rim = math.exp(-((d - 0.9) ** 2) * 18.0)
+                col = interpolate_rgb(col, ECLIPSE_FLARE, 0.65 * rim)
+                edge = 3 if moon < 1.5 else 0
+                if i == edge:
+                    col = interpolate_rgb(col, (255, 255, 255), totality)
+                col = interpolate_rgb(col, ECLIPSE_FLARE, 0.5 * self._press_flash(i, now, 0.5))
+                col = interpolate_rgb(col, (255, 255, 255), 0.45 * self._press_flash(i, now, 0.25))
+                frames.append(out(col))
+            return frames
+
+        if self.effect == EffectType.RIFT:
+            # Two dimensions, teal and infrared, interfere across the zones. Every few seconds
+            # the rift collapses to violet-white and reopens with the dimensions swapped.
+            # A key press tears its zone open: it flickers between both worlds.
+            cycle = st / 5.0
+            k = int(cycle)
+            into = cycle - k
+            a, b = (RIFT_ALPHA, RIFT_OMEGA) if k % 2 == 0 else (RIFT_OMEGA, RIFT_ALPHA)
+            collapse = math.exp(-(into / 0.035) ** 2) + math.exp(-((1.0 - into) / 0.02) ** 2)
+            frames = []
+            for i in range(4):
+                v = math.sin(st * 1.7 + i * 2.1) * math.sin(st * 0.43 - i * 0.7)
+                mix = 1.0 / (1.0 + math.exp(-v * 6.0))       # sharpen toward one side
+                col = interpolate_rgb(a, b, mix)
+                lvl = 0.55 + 0.45 * abs(v)
+                tear = self._press_flash(i, now, 0.45)
+                if tear > 0.05:
+                    col = b if int(now * 24) % 2 else a
+                    lvl = 1.0
+                col = interpolate_rgb(col, RIFT_TEAR, min(1.0, collapse))
+                frames.append(out(col, max(lvl, min(1.0, collapse))))
+            return frames
+
+        # DRAGONFIRE: the dragon breathes in (a jade ember glow builds) and out (a gold-white
+        # flame front sweeps from WASD to the arrows, leaving jade fire behind). Keys spark gold.
+        phase = (st / 4.0) % 1.0
+        frames = []
+        for i in range(4):
+            flicker = 0.85 + 0.15 * math.sin(st * 11.0 + i * 2.7) * math.sin(st * 5.3 - i)
+            if phase < 0.62:
+                build = (phase / 0.62) ** 2
+                col = interpolate_rgb(DRAGON_SMOKE, DRAGON_JADE, 0.15 + 0.55 * build)
+                lvl = (0.35 + 0.45 * build) * flicker
+            else:
+                p = (phase - 0.62) / 0.38
+                front = p * 5.0 - 0.5
+                dist = front - i
+                if dist < 0:
+                    col, lvl = interpolate_rgb(DRAGON_SMOKE, DRAGON_JADE, 0.7), 0.8 * flicker
+                else:
+                    tip = math.exp(-dist * 2.2)
+                    col = interpolate_rgb(DRAGON_JADE, DRAGON_GOLD, tip)
+                    col = interpolate_rgb(col, (255, 255, 230), max(0.0, tip - 0.6) * 1.6)
+                    lvl = max(0.5, tip) * flicker * (1.0 - 0.4 * p)
+            spark = self._press_flash(i, now, 0.35)
+            col = interpolate_rgb(col, DRAGON_GOLD, spark)
+            frames.append(out(col, max(lvl, spark)))
         return frames
 
     def _compute_custom_frame(self, st: float, bri: float) -> List[Tuple[int, int, int]]:

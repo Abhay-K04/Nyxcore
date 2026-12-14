@@ -131,6 +131,17 @@ Through hardware-level reverse engineering of the motherboard LED bus, the 4 lig
 
 ---
 
+## Exclusive Profiles
+
+Four built-in profiles run a signature effect with its own colours that you can't pick anywhere else. These effects don't appear in the effect lists, the Library's effects, the profile editor or the randomizer. Find them under **Library → Profiles → Exclusive**, or in the tray menu's **Exclusive** submenu.
+
+| Profile | Effect | What it does |
+| --- | --- | --- |
+| Apex Vanguard | Apex Overdrive | Kinetic combo engine that heats up as you type (details below). |
+| Phantom Eclipse | Eclipse Protocol | A dark moon drifts across the keyboard. Uncovered zones burn with a violet-gold corona, a magenta rim tracks the moon's edge, and a diamond-ring flash fires at totality. Key presses throw corona flares. |
+| Dimension Rift | Rift Engine | Teal and infrared dimensions interfere across the zones. Every 5 seconds the rift collapses to violet-white and reopens with the dimensions swapped. A key press tears its zone open between both worlds. |
+| Dragon's Breath | Dragonfire | The dragon breathes in (a jade ember glow builds) and out (a gold-white flame front sweeps from WASD to the arrow keys). Key presses throw gold sparks. |
+
 ## Exclusive Signature Mode: Apex Overdrive
 
 Exclusive to the **Apex Vanguard** profile, **Apex Overdrive** is an interactive kinetic combo engine:

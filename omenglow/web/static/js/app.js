@@ -28,7 +28,8 @@ let effectFilter = "";
 let cachedStudioProfiles = [];   // names of the 20 most recently used profiles, in card order
 let closeToTray = true;
 
-const EXCLUSIVE_EFFECTS = ["Apex Overdrive", "Vanguard Protocol"];
+// Signature effects that belong to one profile each; the server sends the current list.
+let EXCLUSIVE_EFFECTS = ["Apex Overdrive", "Vanguard Protocol", "Eclipse Protocol", "Rift Engine", "Dragonfire"];
 
 // Icons shown on the effect cards.
 const EFFECT_ICONS = {
@@ -56,6 +57,9 @@ const EFFECT_ICONS = {
     "Reactive Ripple": "⌨️",
     "Reactive Typing": "⌨️",
     "Apex Overdrive": "⚡",
+    "Eclipse Protocol": "🌘",
+    "Rift Engine": "🌀",
+    "Dragonfire": "🐉",
     "Lava Lamp": "🫧",
     "Police Lights": "🚓",
     "Thunderstorm": "⛈️",
@@ -105,6 +109,7 @@ function getProfileIcon(name) {
         "vegas strip": "🎰", "yin & yang": "☯️", "mood ring": "💍", "big bang": "💥",
         "omen signal": "📶", "royal velvet": "👑", "typewriter": "📝", "sonar ping": "📡",
         "speed demon": "🏎️", "daylight": "🌤️",
+        "phantom eclipse": "🌘", "dimension rift": "🌀", "dragon's breath": "🐉",
     };
     if (NEW_PRESET_ICONS[n]) return NEW_PRESET_ICONS[n];
     if (n.includes("apex") || n.includes("vanguard")) return "🛡️";
@@ -472,6 +477,9 @@ function updateFullUiState(data) {
         $("valBrightness").textContent = `${Math.round(data.brightness * 100)}%`;
     }
 
+    if (Array.isArray(data.exclusive_effects) && data.exclusive_effects.length) {
+        EXCLUSIVE_EFFECTS = data.exclusive_effects.concat(["Vanguard Protocol"]);
+    }
     if (data.effects_list && data.effects_list.length > 0) {
         cachedEffectsList = data.effects_list;
     }
@@ -946,6 +954,7 @@ function markActiveEffect(name, scroll) {
     if (!any && tiles[0]) tiles[0].tabIndex = 0;
     const exclusive = EXCLUSIVE_EFFECTS.includes(name);
     $("exclusiveEffectIndicator").hidden = !exclusive;
+    if (exclusive) $("exclusiveEffectName").textContent = `${name} (exclusive)`;
     // Effects from the Library have no Studio card: name the running one in the header instead.
     const libBadge = $("libraryEffectIndicator");
     if (libBadge) {
@@ -1023,7 +1032,7 @@ function renderProfilesList(profiles) {
         const name = typeof item === "string" ? item : item.name;
         const colors = item.zone_colors || [[255, 255, 255], [255, 255, 255], [255, 255, 255], [255, 255, 255]];
         const effect = item.effect || "Static";
-        const exclusive = EXCLUSIVE_EFFECTS.includes(effect) || name === "Apex Vanguard";
+        const exclusive = EXCLUSIVE_EFFECTS.includes(effect) || !!item.exclusive;
         const builtin = !!item.builtin;
 
         const li = document.createElement("li");
@@ -1036,7 +1045,7 @@ function renderProfilesList(profiles) {
         const isActive = name === activeProfileName;
         card.classList.toggle("active", isActive);
         card.setAttribute("aria-pressed", String(isActive));
-        card.title = `${name} · ${exclusive ? "Apex Overdrive" : effect}`;
+        card.title = `${name} · ${effect}${exclusive ? " (exclusive)" : ""}`;
 
         const body = document.createElement("span");
         body.className = "profile-card-body";
@@ -1056,7 +1065,7 @@ function renderProfilesList(profiles) {
         tag.className = "profile-effect";
         if (exclusive) {
             tag.classList.add("is-exclusive");
-            tag.textContent = "⚡ Apex Overdrive";
+            tag.textContent = `${EFFECT_ICONS[effect] || "⚡"} ${effect}`;
         } else {
             tag.textContent = effect;
         }

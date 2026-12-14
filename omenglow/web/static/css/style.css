@@ -1609,3 +1609,12 @@ input[type="color"]:focus-visible { outline: 2px solid var(--accent); outline-of
 }
 .effects-card .empty { padding: 12px 0; }
 .search-field input:focus, .search-field input:focus-visible { outline: none; }
+
+/* Exclusive profiles in the Library */
+.tag-exclusive { color: #2A1E00; background: var(--gold); }
+.lib-item.is-exclusive .lib-main {
+    border-color: rgba(245, 192, 74, 0.45);
+    background: linear-gradient(180deg, rgba(245, 192, 74, 0.09), rgba(245, 192, 74, 0.02)), var(--surface-2);
+}
+.lib-item.is-exclusive .lib-title { color: var(--gold); }
+.lib-item.is-exclusive.active .lib-main { border-color: var(--gold); box-shadow: inset 0 0 0 1px rgba(245, 192, 74, 0.35); }

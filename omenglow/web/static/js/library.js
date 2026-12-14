@@ -7,6 +7,7 @@
 const LIB_EFFECT_FILTERS = ["All", "Calm", "Flow", "Energetic", "Nature", "Reactive", "Custom"];
 const LIB_PROFILE_FILTERS = [
     { id: "all", label: "All" },
+    { id: "exclusive", label: "Exclusive" },
     { id: "classic", label: "Classic" },
     { id: "new", label: "New" },
     { id: "yours", label: "Yours" },
@@ -481,6 +482,7 @@ async function saveEffectFromEditor(apply) {
 
 function profileGroup(p) {
     if (!p.builtin) return "yours";
+    if (p.exclusive || EXCLUSIVE_EFFECTS.includes(p.effect)) return "exclusive";
     return p.collection === "library" ? "new" : "classic";
 }
 
@@ -493,7 +495,7 @@ function renderLibProfiles() {
     const all = cachedProfilesData || [];
     $("libProfilesCount").textContent = String(all.length);
     const q = lib.profileQuery;
-    const order = { yours: 0, new: 1, classic: 2 };
+    const order = { exclusive: 0, yours: 1, new: 2, classic: 3 };
     const items = all
         .filter(p => (lib.profileFilter === "all" || profileGroup(p) === lib.profileFilter) &&
             (!q || p.name.toLowerCase().includes(q) || (p.effect || "").toLowerCase().includes(q)))
@@ -549,7 +551,8 @@ function buildLibProfileCard(p) {
     const group = profileGroup(p);
     const tag = document.createElement("span");
     tag.className = `tag tag-${group}`;
-    tag.textContent = group === "yours" ? "Yours" : group === "new" ? "New" : "Classic";
+    tag.textContent = { yours: "Yours", new: "New", classic: "Classic", exclusive: "Exclusive" }[group];
+    li.classList.toggle("is-exclusive", group === "exclusive");
     tags.appendChild(tag);
     if (active) {
         const on = document.createElement("span");
@@ -590,6 +593,8 @@ function buildLibProfileCard(p) {
 // -------------------------------------------------------------
 
 function fillEffectSelect(selected) {
+    // Exclusive effects belong to their own profile only.
+    if (EXCLUSIVE_EFFECTS.includes(selected)) selected = "Static";
     const sel = $("profEffect");
     sel.innerHTML = "";
     const groups = [

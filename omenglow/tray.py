@@ -80,6 +80,10 @@ class OmenSystemTray:
             pystray.MenuItem(name, make_preset_handler(name))
             for name in presets_list
         ]
+        exclusive_items = [
+            pystray.MenuItem(name, make_preset_handler(name))
+            for name in ("Apex Vanguard", "Phantom Eclipse", "Dimension Rift", "Dragon's Breath")
+        ]
 
         menu = pystray.Menu(
             pystray.MenuItem("Open Studio", lambda icon, item: self.on_open_studio(), default=True),
@@ -88,6 +92,7 @@ class OmenSystemTray:
             pystray.MenuItem("🔄 Handover to OMEN Light Studio", lambda icon, item: self.on_release_ols()),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("Presets", pystray.Menu(*preset_items)),
+            pystray.MenuItem("Exclusive", pystray.Menu(*exclusive_items)),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("Exit OmenFLUX", lambda icon, item: self._handle_exit()),
         )
