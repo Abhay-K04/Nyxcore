@@ -118,9 +118,29 @@ public static class Ui
     /// <summary>Cyan border around a field while the input inside it has focus (CSS :focus-within).</summary>
     public static void FocusRing(Border field, Control input)
     {
+        if (input is TextBox tb) Seamless(tb);
         var normal = field.BorderBrush;
         input.GotFocus += (_, _) => field.BorderBrush = Res("NxAccent");
         input.LostFocus += (_, _) => field.BorderBrush = normal;
+    }
+
+    private static readonly string[] TextBoxChromeKeys =
+    {
+        "TextControlBackground", "TextControlBackgroundPointerOver", "TextControlBackgroundFocused", "TextControlBackgroundDisabled",
+        "TextControlBorderBrush", "TextControlBorderBrushPointerOver", "TextControlBorderBrushFocused", "TextControlBorderBrushDisabled",
+    };
+
+    /// <summary>Make a text box draw no box of its own in any state (rest, hover, focus), so it blends
+    /// into the NxField around it. App-level theme overrides don't reach every visual state, so the
+    /// brushes are also set on the control itself (WinUI lightweight styling).</summary>
+    public static void Seamless(TextBox tb)
+    {
+        var clear = new SolidColorBrush(Colors.Transparent);
+        foreach (var key in TextBoxChromeKeys) tb.Resources[key] = clear;
+        tb.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(0);
+        tb.Background = clear;
+        tb.BorderBrush = clear;
+        tb.BorderThickness = new Thickness(0);
     }
 
     // ------------------------------------------------------------------ HSV

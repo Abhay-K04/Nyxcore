@@ -78,8 +78,8 @@ An installer that bundles both parts is planned.
 
 ```powershell
 # 1. Clone the repository
-git clone https://github.com/Abhay-K04/OmenFlux-Native.git
-cd OmenFlux-Native
+git clone https://github.com/Abhay-K04/Nyxcore.git
+cd Nyxcore
 
 # 2. Install dependencies and build the native Studio (build\studio\NyxcoreStudio.exe)
 py -3.11 -m pip install -r requirements.txt
@@ -219,7 +219,7 @@ This produces `dist\NYXCORE.exe` and `dist\studio\NyxcoreStudio.exe`. To build o
 ## Project Structure
 
 ```text
-OmenFlux-Native/
+Nyxcore/
 ├── main.py                     # Entry point & CLI (starts engine, API, tray and the Studio)
 ├── setup_shortcuts.py          # Windows Desktop, Start Menu & Registry setup
 ├── NYXCORE.spec                # PyInstaller build of the engine
