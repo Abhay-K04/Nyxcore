@@ -313,7 +313,7 @@ public sealed partial class MainWindow
                 foreach (var z in job.Zones)
                     await _api.PostAsync("/api/color/zone", new JsonObject { ["zone"] = z, ["r"] = job.Rgb[0], ["g"] = job.Rgb[1], ["b"] = job.Rgb[2] });
             }
-            UpdateHandoverDisplay("OmenFLUX", true);
+            UpdateHandoverDisplay("NYXCORE", true);
         }
         catch (Exception e) { Log.Error("Colour update", e); }
         finally
@@ -337,7 +337,7 @@ public sealed partial class MainWindow
             await _api.PostAsync("/api/color/all", new JsonObject { ["colors"] = Json.ColorsNode(_zoneColors) });
         }
         catch (Exception e) { Log.Error("ApplyPalette", e); }
-        UpdateHandoverDisplay("OmenFLUX", true);
+        UpdateHandoverDisplay("NYXCORE", true);
     }
 
     private List<int[]> GenerateHarmonicPalette()
@@ -627,7 +627,7 @@ public sealed partial class MainWindow
         {
             bool hasEffect = p.ContainsKey("effect");
             var data = await _api.PostAsync("/api/effect", p);
-            UpdateHandoverDisplay("OmenFLUX", true);
+            UpdateHandoverDisplay("NYXCORE", true);
             if (!hasEffect || data == null) return;
             if (data.Bool("locked"))
             {
@@ -908,7 +908,7 @@ public sealed partial class MainWindow
                 if (studio.Count > 0) _studioProfiles = studio;
                 UpdateFullUiState(new JsonObject
                 {
-                    ["owner"] = "OmenFLUX",
+                    ["owner"] = "NYXCORE",
                     ["ols_running"] = true,
                     ["effect"] = prof.Str("effect"),
                     ["speed"] = prof.Num("speed", 1),

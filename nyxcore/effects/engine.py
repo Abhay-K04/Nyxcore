@@ -1,5 +1,5 @@
 """
-Animation and Lighting Effects Engine for OmenGlow.
+Animation and Lighting Effects Engine for NYXCORE.
 Generates real-time color frames for all 4 keyboard zones with 14 distinct
 procedural lighting effects, cross-fade transition smoothing, and deep power optimization.
 """
@@ -561,9 +561,9 @@ class AnimationEngine:
             return
         self._active = True
         self._paused = False
-        self._thread = threading.Thread(target=self._run_loop, daemon=True, name="OmenFLUXAnimation")
+        self._thread = threading.Thread(target=self._run_loop, daemon=True, name="NyxcoreAnimation")
         self._thread.start()
-        self._key_thread = threading.Thread(target=self._run_key_loop, daemon=True, name="OmenFLUXKeyDetection")
+        self._key_thread = threading.Thread(target=self._run_key_loop, daemon=True, name="NyxcoreKeyDetection")
         self._key_thread.start()
 
     def stop(self):

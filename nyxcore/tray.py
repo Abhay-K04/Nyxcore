@@ -1,5 +1,5 @@
 """
-OmenGlow System Tray Controller
+NYXCORE system tray
 Manages background operation, notification area icon, quick presets, and lifecycle.
 """
 
@@ -10,7 +10,7 @@ from typing import Callable, Optional
 from PIL import Image
 import pystray
 
-logger = logging.getLogger("omenglow.tray")
+logger = logging.getLogger("nyxcore.tray")
 
 
 class OmenSystemTray:
@@ -36,12 +36,12 @@ class OmenSystemTray:
     def _load_icon_image(self) -> Image.Image:
         base_dir = getattr(sys, '_MEIPASS', os.path.dirname(os.path.abspath(__file__)))
         candidate_dirs = [
-            os.path.join(base_dir, "omenglow", "assets"),
+            os.path.join(base_dir, "nyxcore", "assets"),
             os.path.join(base_dir, "assets"),
             os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets"),
         ]
         for d in candidate_dirs:
-            for fname in ["omenglow.png", "omenglow.ico"]:
+            for fname in ["nyxcore.png", "nyxcore.ico"]:
                 p = os.path.join(d, fname)
                 if os.path.exists(p):
                     try:

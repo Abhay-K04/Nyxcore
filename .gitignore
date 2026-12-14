@@ -22,6 +22,7 @@ Desktop.ini
 
 # Virtual environment
 venv/
+.venv/
 env/
 
 # Native Studio (WinUI 3)

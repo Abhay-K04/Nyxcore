@@ -22,9 +22,8 @@ using DispatcherQueueTimer = Microsoft.UI.Dispatching.DispatcherQueueTimer;
 namespace Nyxcore.Studio;
 
 /// <summary>
-/// The Studio window. Mirrors the web Studio (app.js + library.js) feature for feature:
-/// this file has the window lifecycle, live stream, status and top bar; the Studio tab,
-/// Library tab and dialogs live in the other MainWindow.*.cs files.
+/// The Studio window. This file has the window lifecycle, live stream, status and top bar;
+/// the Studio tab, Library tab and dialogs live in the other MainWindow.*.cs files.
 /// </summary>
 public sealed partial class MainWindow : Window
 {
@@ -41,10 +40,10 @@ public sealed partial class MainWindow : Window
     // How long the window may sit hidden in the tray before this process exits to free its memory.
     private static readonly TimeSpan HiddenExitDelay = TimeSpan.FromSeconds(15);
 
-    // ------------------------------------------------------------------ state (as in app.js)
+    // ------------------------------------------------------------------ state
     private HashSet<int> _selectedZones = new() { 0, 1, 2, 3 };
     private List<int[]> _zoneColors = new() { new[] { 255, 0, 80 }, new[] { 0, 200, 255 }, new[] { 140, 0, 255 }, new[] { 0, 255, 170 } };
-    private string _owner = "OmenFLUX";
+    private string _owner = "NYXCORE";
     private bool _olsRunning = true;
     private int? _olsPid;
     private string _effect = "Static";
@@ -97,7 +96,7 @@ public sealed partial class MainWindow : Window
         _hwnd = WindowNative.GetWindowHandle(this);
         _appWindow = AppWindow;
         try { Native.SetCurrentProcessExplicitAppUserModelID("nyxcore.keyboard.rgb.studio.v1"); } catch { }
-        try { _appWindow.SetIcon(System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "omenglow.ico")); } catch { }
+        try { _appWindow.SetIcon(System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "nyxcore.ico")); } catch { }
         _appWindow.Title = "NYXCORE";
 
         if (AppWindowTitleBar.IsCustomizationSupported())
@@ -371,7 +370,7 @@ public sealed partial class MainWindow : Window
     private static bool IsNyxcoreOwner(string owner)
     {
         var s = (owner ?? "").ToUpperInvariant();
-        return s.Contains("OMENFLUX") || s.Contains("OMENPULSE") || s.Contains("OMENGLOW") || s.Contains("STANDALONE");
+        return s.Contains("NYXCORE") || s.Contains("OMENFLUX") || s.Contains("OMENPULSE") || s.Contains("OMENGLOW") || s.Contains("STANDALONE");
     }
 
     private void UpdateHandoverDisplay(string owner, bool olsRunning)
@@ -430,7 +429,7 @@ public sealed partial class MainWindow : Window
             var data = await _api.PostAsync("/api/handover/take");
             if (data == null) throw new InvalidOperationException("no response");
             _olsPid = data.Has("ols_pid") ? (int)data.Num("ols_pid") : null;
-            UpdateHandoverDisplay(data.Str("owner", "OmenFLUX"), data.Has("ols_running") ? data.Bool("ols_running") : _olsRunning);
+            UpdateHandoverDisplay(data.Str("owner", "NYXCORE"), data.Has("ols_running") ? data.Bool("ols_running") : _olsRunning);
             if (data.Has("success") && !data.Bool("success")) Toast("Couldn't take control of the keyboard", "error");
             else Toast("NYXCORE is in control");
         }
@@ -561,7 +560,7 @@ public sealed partial class MainWindow : Window
             },
             Opacity = 0,
             RenderTransform = new TranslateTransform { Y = 6 },
-            HorizontalAlignment = HorizontalAlignment.Center,  // centred in the stack, as on the web
+            HorizontalAlignment = HorizontalAlignment.Center,  // centred in the stack
         };
         _liveToasts.Add(border);
         ToastRegion.Children.Add(border);

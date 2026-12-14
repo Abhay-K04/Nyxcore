@@ -41,7 +41,7 @@
                     </Grid.ColumnDefinitions>
 
                     <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                        <Image Source="ms-appx:///Assets/omenglow.png" Width="32" Height="32" VerticalAlignment="Center" />
+                        <Image Source="ms-appx:///Assets/nyxcore.png" Width="32" Height="32" VerticalAlignment="Center" />
                         <StackPanel x:Name="BrandText" VerticalAlignment="Center" Spacing="1">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="NYX" FontFamily="{StaticResource NxFontBrand}" FontWeight="Black" FontSize="17" CharacterSpacing="140">

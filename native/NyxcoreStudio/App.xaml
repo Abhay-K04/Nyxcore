@@ -40,7 +40,7 @@
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
 
-            <!-- Theme: the same tokens as the Studio page (style.css :root). -->
+            <!-- Theme tokens. -->
             <Color x:Key="NxBgColor">#0B0D12</Color>
             <Color x:Key="NxSurfaceColor">#12151C</Color>
             <Color x:Key="NxSurface2Color">#181C25</Color>

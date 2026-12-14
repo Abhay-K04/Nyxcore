@@ -1,4 +1,6 @@
 # -*- mode: python ; coding: utf-8 -*-
+# NYXCORE engine + tray + local API. The Studio window is the separate WinUI 3 app
+# (tools\build_studio.ps1); tools\build_release.ps1 builds both into dist\.
 
 import os
 import sys
@@ -10,9 +12,7 @@ a = Analysis(
     pathex=['.'],
     binaries=[],
     datas=[
-        ('omenglow/web/templates', 'omenglow/web/templates'),
-        ('omenglow/web/static', 'omenglow/web/static'),
-        ('omenglow/assets', 'omenglow/assets'),
+        ('nyxcore/assets', 'nyxcore/assets'),
     ],
     hiddenimports=[
         'pystray',
@@ -20,12 +20,6 @@ a = Analysis(
         'PIL',
         'PIL.Image',
         'flask',
-        'webview',
-        'webview.platforms.edgechromium',
-        'webview.platforms.winforms',
-        'clr',
-        'clr_loader',
-        'pythonnet',
         'jinja2',
         'werkzeug',
         'winreg',
@@ -34,7 +28,7 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=['matplotlib', 'numpy', 'scipy', 'pandas', 'unittest'],
+    excludes=['matplotlib', 'numpy', 'scipy', 'pandas', 'unittest', 'tkinter', 'webview', 'customtkinter'],
     win_no_prefer_redirects=False,
     win_private_assemblies=False,
     cipher=block_cipher,
@@ -63,5 +57,5 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    icon='omenglow/assets/omenglow.ico',
+    icon='nyxcore/assets/nyxcore.ico',
 )

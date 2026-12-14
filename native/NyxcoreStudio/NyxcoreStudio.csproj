@@ -15,7 +15,7 @@
     <Description>NYXCORE Studio</Description>
     <Version>1.0.0</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <ApplicationIcon>Assets\omenglow.ico</ApplicationIcon>
+    <ApplicationIcon>Assets\nyxcore.ico</ApplicationIcon>
     <Platforms>x64</Platforms>
     <Platform Condition="'$(Platform)' == '' or '$(Platform)' == 'AnyCPU'">x64</Platform>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>

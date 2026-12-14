@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 if not hasattr(ctypes, "windll"):
     ctypes.windll = mock.MagicMock()
 
-from omenglow.effects import engine as eng  # noqa: E402
+from nyxcore.effects import engine as eng  # noqa: E402
 
 eng.user32 = mock.MagicMock()
 eng.user32.GetAsyncKeyState.return_value = 0

@@ -15,8 +15,6 @@ separate, fully native WinUI 3 process that talks to the local API.
   * Quitting NYXCORE closes the UI (it also watches this process and exits
     when it goes away).
 
-This class has the same surface as native_window.StudioWindow (run/show/hide/quit),
-so main.py can use either.
 """
 
 import ctypes
@@ -28,14 +26,13 @@ import threading
 import time
 from typing import Callable, Optional
 
-from omenglow.native_window import (
-    EVENT_MODIFY_STATE,
-    SHOW_EVENT_NAME,
-    SYNCHRONIZE,
-    WAIT_OBJECT_0,
-)
+logger = logging.getLogger("nyxcore.winui_studio")
 
-logger = logging.getLogger("omenglow.winui_studio")
+# Named Win32 event a second NYXCORE launch sets to ask the running one to show its Studio.
+SHOW_EVENT_NAME = "Local\\NYXCORE.Studio.ShowWindow"
+EVENT_MODIFY_STATE = 0x0002
+SYNCHRONIZE = 0x00100000
+WAIT_OBJECT_0 = 0
 
 STUDIO_EXE_NAME = "NyxcoreStudio.exe"
 # Named events owned by the running WinUI Studio: set them to show it or close it.
@@ -82,6 +79,24 @@ def _set_named_event(name: str) -> bool:
             return bool(kernel32.SetEvent(ctypes.c_void_p(handle)))
         finally:
             kernel32.CloseHandle(ctypes.c_void_p(handle))
+    except Exception:
+        return False
+
+
+def signal_running_instance(show: bool = True) -> bool:
+    """Find an already running NYXCORE and (if show) ask it to show its Studio. True if one is running."""
+    try:
+        kernel32 = ctypes.windll.kernel32
+        kernel32.OpenEventW.restype = ctypes.c_void_p
+        handle = kernel32.OpenEventW(EVENT_MODIFY_STATE | SYNCHRONIZE, False, SHOW_EVENT_NAME)
+        if not handle:
+            return False
+        try:
+            if show:
+                kernel32.SetEvent(ctypes.c_void_p(handle))
+        finally:
+            kernel32.CloseHandle(ctypes.c_void_p(handle))
+        return True
     except Exception:
         return False
 

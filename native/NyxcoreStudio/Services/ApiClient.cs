@@ -11,11 +11,11 @@ namespace Nyxcore.Studio.Services;
 
 /// <summary>
 /// The NYXCORE engine's local API (127.0.0.1 only). Every call carries the per-launch token
-/// in the X-OmenFlux-Token header; the live stream (Server-Sent Events) does too.
+/// in the X-Nyxcore-Token header; the live stream (Server-Sent Events) does too.
 /// </summary>
 public sealed class ApiClient : IDisposable
 {
-    public const string TokenHeader = "X-OmenFlux-Token";
+    public const string TokenHeader = "X-Nyxcore-Token";
     private readonly HttpClient _http;
     private readonly HttpClient _stream;
 

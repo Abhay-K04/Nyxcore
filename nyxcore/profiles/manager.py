@@ -1,5 +1,5 @@
 """
-Profile storage and preset management for OmenGlow.
+Profile storage and preset management for NYXCORE.
 Persists lighting profiles as JSON in %APPDATA%/OmenGlow/profiles/.
 Provides 20 distinct, unique aesthetic presets non-overlapping with procedural effects.
 """

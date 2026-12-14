@@ -16,16 +16,10 @@ def create_windows_shortcuts():
     base_dir = os.path.dirname(os.path.abspath(__file__))
     exe_path = os.path.join(base_dir, "dist", "NYXCORE.exe")
     if not os.path.exists(exe_path):
-        for candidate in ["OmenPulse.exe", "OmenGlow.exe"]:
-            p = os.path.join(base_dir, "dist", candidate)
-            if os.path.exists(p):
-                exe_path = p
-                break
-        if not os.path.exists(exe_path):
-            print(f"[ERROR] Executable not found.")
-            return False
+        print("[ERROR] dist\\NYXCORE.exe not found. Build it first (see README).")
+        return False
 
-    icon_path = os.path.join(base_dir, "omenglow", "assets", "omenglow.ico")
+    icon_path = os.path.join(base_dir, "nyxcore", "assets", "nyxcore.ico")
     working_dir = os.path.dirname(exe_path)
 
     ps_script = f'''
@@ -96,7 +90,7 @@ def create_windows_shortcuts():
             # Only enable if user has autostart configured as True
             sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
             try:
-                from omenglow.state import StateManager
+                from nyxcore.state import StateManager
                 sm = StateManager()
                 if sm.state.get("autostart", False):
                     try:
