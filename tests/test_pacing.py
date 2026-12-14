@@ -62,14 +62,24 @@ def run_for(e, seconds):
 
 
 AC = PowerStatus(True, False, 100)
-BATT = PowerStatus(False, False, 60)
-SAVER = PowerStatus(False, True, 15)
+BATT = PowerStatus(False, False, 35)  # low battery
+SAVER = PowerStatus(False, True, 60)  # Battery Saver on
 
 
 def test_profiles_follow_power_source():
     assert eng.pacing_for(AC) is eng.PACING_AC
     assert eng.pacing_for(BATT) is eng.PACING_BATTERY
     assert eng.pacing_for(SAVER) is eng.PACING_SAVER
+
+
+def test_full_speed_on_battery_until_40_percent():
+    assert eng.pacing_for(PowerStatus(False, False, 95)) is eng.PACING_FULL
+    assert eng.pacing_for(PowerStatus(False, False, 41)) is eng.PACING_FULL
+    assert eng.pacing_for(PowerStatus(False, False, 40)) is eng.PACING_BATTERY
+    assert eng.pacing_for(PowerStatus(False, False, 21)) is eng.PACING_BATTERY
+    assert eng.pacing_for(PowerStatus(False, False, 20)) is eng.PACING_SAVER
+    assert eng.pacing_for(PowerStatus(False, False, -1)) is eng.PACING_FULL  # unknown level
+    assert eng.pacing_for(PowerStatus(True, False, 10)) is eng.PACING_FULL  # charging
 
 
 def test_static_idles_without_writing_every_frame():
