@@ -244,7 +244,7 @@ def run_web_studio(background: bool = False):
     except Exception:
         pass
 
-    from omenglow.web.server import start_server, stop_server, app_state, handover, engine, profiles_mgr, state_mgr, apply_effect_by_name
+    from omenglow.web.server import start_server, stop_server, app_state, handover, engine, profiles_mgr, state_mgr, apply_effect_by_name, profile_slots
     from omenglow.effects.engine import EffectType, parse_effect_type
     from omenglow.tray import OmenSystemTray
 
@@ -313,6 +313,7 @@ def run_web_studio(background: bool = False):
                 "zone_colors": engine.zone_colors,
                 "owner": "OmenFLUX",
             })
+            profile_slots.use(prof.name)
 
     def on_tray_exit():
         app_state.should_exit = True
