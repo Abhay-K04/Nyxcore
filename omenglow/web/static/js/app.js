@@ -54,11 +54,33 @@ const EFFECT_ICONS = {
     "Audio Pulse (Ambient)": "🎼",
     "Reactive Ripple": "⌨️",
     "Reactive Typing": "⌨️",
-    "Apex Overdrive": "⚡"
+    "Apex Overdrive": "⚡",
+    "Ocean Tide": "🌀",
+    "Lava Lamp": "🫧",
+    "Police Lights": "🚓",
+    "Candlelight": "🕯️",
+    "Rainbow Chase": "🎡",
+    "Comet Trail": "☄️",
+    "Thunderstorm": "⛈️",
+    "Sunrise Drift": "🌅",
+    "Neon Sign": "🔆",
+    "Dual Tone": "🌗"
 };
+const CUSTOM_EFFECT_ICON = "🎛️";
+
+/** Profiles the Studio tab shows: the original presets and your own (the Library shows every profile). */
+function studioProfiles(list) {
+    return (list || []).filter(p => !p || p.collection !== "library");
+}
 
 function getProfileIcon(name) {
     const n = (name || "").toLowerCase();
+    const NEW_PRESET_ICONS = {
+        "coral reef": "🪸", "midnight lagoon": "🌙", "retro lava": "🫧", "night patrol": "🚓",
+        "cozy cabin": "🕯️", "pride parade": "🏳️‍🌈", "halley's comet": "☄️", "storm chaser": "⛈️",
+        "golden hour": "🌅", "vegas strip": "🎰", "yin & yang": "☯️", "toxic rave": "🧪",
+    };
+    if (NEW_PRESET_ICONS[n]) return NEW_PRESET_ICONS[n];
     if (n.includes("apex") || n.includes("vanguard")) return "🛡️";
     if (n.includes("sakura") || n.includes("blossom")) return "🌸";
     if (n.includes("quantum") || n.includes("prism")) return "🔮";
@@ -865,7 +887,15 @@ function markActiveEffect(name, scroll) {
         if (on && scroll) t.scrollIntoView({ behavior: "smooth", block: "nearest" });
     });
     if (!any && tiles[0]) tiles[0].tabIndex = 0;
-    $("exclusiveEffectIndicator").hidden = !EXCLUSIVE_EFFECTS.includes(name);
+    const exclusive = EXCLUSIVE_EFFECTS.includes(name);
+    $("exclusiveEffectIndicator").hidden = !exclusive;
+    // Effects from the Library have no Studio card: name the running one in the header instead.
+    const libBadge = $("libraryEffectIndicator");
+    if (libBadge) {
+        libBadge.hidden = any || exclusive || !name || tiles.length === 0;
+        $("libraryEffectName").textContent = name || "";
+    }
+    if (typeof libraryRefresh === "function") libraryRefresh();
 }
 
 // Slider drags send at most one request per animation frame.
@@ -917,7 +947,8 @@ function renderProfilesList(profiles) {
     const listEl = $("profilesVault");
     listEl.innerHTML = "";
 
-    $("profilesCountBadge").textContent = String((profiles || []).length);
+    profiles = studioProfiles(profiles);
+    $("profilesCountBadge").textContent = String(profiles.length);
 
     const visible = (profiles || []).filter(item => {
         const name = (typeof item === "string" ? item : item.name) || "";
@@ -1013,6 +1044,7 @@ function renderProfilesList(profiles) {
         listEl.appendChild(li);
     });
     fitProfilesGrid();
+    if (typeof libraryRefresh === "function") libraryRefresh();
 }
 
 /** Size the profile grid so every profile is visible at once (no scrolling) in the two-column layout. */
@@ -1021,7 +1053,7 @@ function fitProfilesGrid() {
     const grid = $("profilesVault");
     if (!grid) return;
     // Size rows for the whole list, so a search doesn't blow the few matches up to fill the panel.
-    const n = Math.max(grid.children.length, cachedProfilesData.length);
+    const n = Math.max(grid.children.length, studioProfiles(cachedProfilesData).length);
     const width = grid.clientWidth;
     const height = grid.clientHeight;
     let cols = Math.max(2, Math.floor((width + 6) / (138 + 6)));
@@ -1083,13 +1115,8 @@ async function saveCurrentProfile(name) {
         const res = await fetch("/api/profile/save", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                name,
-                zone_colors: currentZoneColors,
-                effect: currentEffect,
-                speed: currentSpeed,
-                brightness: currentBrightness
-            })
+            // No settings sent: the server saves what is running now.
+            body: JSON.stringify({ name })
         });
         const data = await res.json();
         if (!data.success) return data.error || "Couldn't save the profile.";
