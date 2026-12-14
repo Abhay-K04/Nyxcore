@@ -90,7 +90,9 @@ function renderEditBar() {
     bar.classList.toggle("is-edited", st.edited);
     $("editBarText").textContent = st.edited
         ? `${p.name}: effect changed from ${p.effect} to ${currentEffect}. Colours kept.`
-        : `${p.name} is loaded. Pick an effect on the left to try it with these colours.`;
+        : exclusive
+            ? `${p.name} is an exclusive profile. Its effect is locked to ${p.effect}.`
+            : `${p.name} is loaded. Pick an effect on the left to try it with these colours.`;
     $("editBarSave").hidden = !st.edited || p.builtin;
     $("editBarSaveNew").hidden = !st.edited || exclusive;
     $("editBarRevert").hidden = !st.edited;
@@ -135,6 +137,7 @@ function applyLibraryPayload(data) {
     if (data.custom_effects) lib.customEffects = data.custom_effects;
     if (data.patterns) lib.patterns = data.patterns;
     if (Array.isArray(data.exclusive_effects)) EXCLUSIVE_EFFECTS = data.exclusive_effects.concat(["Vanguard Protocol"]);
+    if (data.exclusive_owners) EXCLUSIVE_OWNERS = data.exclusive_owners;
     lib.loaded = true;
     renderLibrary();
     // Studio lists (recent effects/profiles) may have changed, and its search may be waiting for the Library.
@@ -349,6 +352,7 @@ function buildActions(actions, li) {
 
 async function applyLibEffect(name) {
     // A loaded profile stays loaded: its colours, speed and brightness are kept, only the effect changes.
+    if (effectChangeLocked(name)) return;
     const st = activeProfileState();
     currentEffect = name;
     markActiveEffect(name, false);

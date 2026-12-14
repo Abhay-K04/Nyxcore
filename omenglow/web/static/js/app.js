@@ -30,6 +30,25 @@ let closeToTray = true;
 
 // Signature effects that belong to one profile each; the server sends the current list.
 let EXCLUSIVE_EFFECTS = ["Apex Overdrive", "Vanguard Protocol", "Eclipse Protocol", "Rift Engine", "Dragonfire", "Target Lock"];
+// Exclusive effect -> its profile. While one runs, the effect is locked until another profile loads.
+let EXCLUSIVE_OWNERS = {
+    "Apex Overdrive": "Apex Vanguard", "Eclipse Protocol": "Phantom Eclipse", "Rift Engine": "Dimension Rift",
+    "Dragonfire": "Dragon's Breath", "Target Lock": "Zone Hunter",
+};
+
+/** Name of the exclusive profile whose effect is running (its effect can't be swapped), or "". */
+function exclusiveLockOwner() {
+    if (!EXCLUSIVE_EFFECTS.includes(currentEffect)) return "";
+    return EXCLUSIVE_OWNERS[currentEffect] || activeProfileName || currentEffect;
+}
+
+/** True (and tells the user why) when an exclusive profile is running and the effect can't change. */
+function effectChangeLocked(name) {
+    const owner = exclusiveLockOwner();
+    if (!owner || name === currentEffect) return false;
+    toast(`${owner} is an exclusive profile, so its effect is locked. Load another profile to change effects.`);
+    return true;
+}
 
 // Icons shown on the effect cards.
 const EFFECT_ICONS = {
@@ -183,6 +202,8 @@ function initApp() {
 function toast(message, kind = "info") {
     const region = $("toastRegion");
     if (!region) return;
+    // The same message already showing (e.g. clicking a locked effect again) isn't stacked twice.
+    if ([...region.children].some(t => t.textContent === message && t.classList.contains("show"))) return;
     const el = document.createElement("div");
     el.className = `toast toast-${kind}`;
     el.textContent = message;
@@ -480,6 +501,7 @@ function updateFullUiState(data) {
 
     if (Array.isArray(data.exclusive_effects) && data.exclusive_effects.length) {
         EXCLUSIVE_EFFECTS = data.exclusive_effects.concat(["Vanguard Protocol"]);
+        if (data.exclusive_owners) EXCLUSIVE_OWNERS = data.exclusive_owners;
     }
     if (data.effects_list && data.effects_list.length > 0) {
         cachedEffectsList = data.effects_list;
@@ -825,6 +847,7 @@ function randomizePalette() {
 }
 
 async function randomizeFull() {
+    if (effectChangeLocked("")) return;
     spin($("btnRandomizeFull"), 800);
 
     const palette = generateHarmonicPalette();
@@ -912,7 +935,7 @@ function buildEffectTile(name) {
     tile.appendChild(label);
 
     tile.addEventListener("click", () => {
-        if (EXCLUSIVE_EFFECTS.includes(name)) return;
+        if (EXCLUSIVE_EFFECTS.includes(name) || effectChangeLocked(name)) return;
         // Keep the loaded profile (and its colours): only the effect changes.
         currentEffect = name;
         markActiveEffect(name, false);
@@ -955,6 +978,7 @@ function markActiveEffect(name, scroll) {
     });
     if (!any && tiles[0]) tiles[0].tabIndex = 0;
     const exclusive = EXCLUSIVE_EFFECTS.includes(name);
+    document.body.classList.toggle("effect-locked", exclusive);
     $("exclusiveEffectIndicator").hidden = !exclusive;
     if (exclusive) $("exclusiveEffectName").textContent = `${name} (exclusive)`;
     // Effects from the Library have no Studio card: name the running one in the header instead.
@@ -990,7 +1014,18 @@ async function postEffectUpdate(params) {
             body: JSON.stringify(params)
         });
         updateHandoverDisplay("OmenFLUX", true, currentOlsPid);
-        if ("effect" in params) applyStudioLists(await res.json());
+        if ("effect" in params) {
+            const data = await res.json();
+            if (data.locked) {
+                // The server refused: an exclusive profile is running. Show what is really running.
+                toast(data.error);
+                currentEffect = data.effect;
+                markActiveEffect(data.effect, false);
+                renderProfilesList(cachedProfilesData);
+                return;
+            }
+            applyStudioLists(data);
+        }
     } catch (e) {
         console.error("Effect update error:", e);
     }

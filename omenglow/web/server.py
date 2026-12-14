@@ -28,7 +28,7 @@ from flask import Flask, Response, jsonify, render_template, request, send_from_
 
 from ..hardware.shared_memory import SharedMemoryLighting
 from ..hardware.handover import OlsHandoverManager, ControlOwner
-from ..effects.engine import (AnimationEngine, CUSTOM_PATTERNS, EFFECT_INFO, EXCLUSIVE_EFFECT_NAMES, OWN_COLOR_EFFECTS,
+from ..effects.engine import (AnimationEngine, CUSTOM_PATTERNS, EFFECT_INFO, EXCLUSIVE_EFFECTS, EXCLUSIVE_EFFECT_NAMES, OWN_COLOR_EFFECTS,
                               STUDIO_EFFECTS,
                               EffectType, parse_effect_type)
 from ..effects.custom import CustomEffectError, CustomEffectManager
@@ -162,6 +162,16 @@ def studio_lists() -> dict:
     return {"effects_list": effect_slots.slots(), "studio_profiles": profile_slots.slots()}
 
 
+# Exclusive effect -> the profile it belongs to. While one runs, its effect is locked:
+# loading another profile is the only way to switch to a different effect.
+EXCLUSIVE_OWNERS = {e.value: owner for e, owner in EXCLUSIVE_EFFECTS.items()}
+
+
+def exclusive_lock_owner() -> Optional[str]:
+    """The exclusive profile whose effect is running now, if any."""
+    return EXCLUSIVE_OWNERS.get(engine.effect_name)
+
+
 def apply_effect_by_name(name: str) -> None:
     """Run a built-in effect, or a custom one from the Library, by its name."""
     custom = custom_effects.get(name)
@@ -228,6 +238,7 @@ def get_status():
         "autostart": state_mgr.is_autostart_registered(),
         "close_to_tray": bool(state_mgr.state.get("close_to_tray", True)),
         "exclusive_effects": sorted(EXCLUSIVE_EFFECT_NAMES),
+        "exclusive_owners": EXCLUSIVE_OWNERS,
         **studio_lists(),
     })
 
@@ -351,6 +362,12 @@ def set_effect():
     data = request.json or {}
     if "effect" in data:
         name = str(data["effect"])
+        owner = exclusive_lock_owner()
+        if owner and name.lower() != engine.effect_name.lower():
+            return jsonify({
+                "success": False, "locked": True, "effect": engine.effect_name,
+                "error": f"{owner} is an exclusive profile, so its effect is locked. Load another profile to change effects.",
+            }), 409
         custom = custom_effects.get(name)
         apply_effect_by_name(name)
         if custom and "speed" not in data:
@@ -517,6 +534,7 @@ def _library_payload() -> dict:
         "patterns": [{"id": k, "description": v} for k, v in CUSTOM_PATTERNS.items()],
         "categories": ["Calm", "Flow", "Energetic", "Nature", "Reactive"],
         "exclusive_effects": sorted(EXCLUSIVE_EFFECT_NAMES),
+        "exclusive_owners": EXCLUSIVE_OWNERS,
     }
 
 
