@@ -216,15 +216,20 @@ class PacingProfile:
         self.ui_fps = ui_fps                # cap on live preview frames sent to the window
 
 
-# Plugged in: as smooth and quick as the keyboard helper can take.
-PACING_AC = PacingProfile("ac", anim_fps=60, transition_fps=60, transition_s=0.22,
-                          key_poll_s=0.008, min_delta=0, ui_fps=60)
-# On battery: still smooth, but fewer wake-ups and no invisible writes.
-PACING_BATTERY = PacingProfile("battery", anim_fps=24, transition_fps=40, transition_s=0.18,
+# Full speed: plugged in, or on battery above LOW_BATTERY_PCT. Measured on an OMEN 16, the
+# HP helper costs the same CPU at 10 or 90 updates a second, so 60 fps is nearly free.
+PACING_FULL = PacingProfile("full", anim_fps=60, transition_fps=60, transition_s=0.22,
+                            key_poll_s=0.008, min_delta=0, ui_fps=60)
+PACING_AC = PACING_FULL  # backward-compatible name
+# Battery at or below LOW_BATTERY_PCT: fewer wake-ups and no invisible writes.
+PACING_BATTERY = PacingProfile("low-battery", anim_fps=24, transition_fps=40, transition_s=0.18,
                                key_poll_s=0.016, min_delta=2, ui_fps=20)
-# Windows Battery Saver is on: lowest cost that still looks animated.
+# Battery at or below CRITICAL_BATTERY_PCT, or Windows Battery Saver on: lowest cost that still animates.
 PACING_SAVER = PacingProfile("saver", anim_fps=15, transition_fps=30, transition_s=0.15,
                              key_poll_s=0.025, min_delta=3, ui_fps=12)
+
+LOW_BATTERY_PCT = 40
+CRITICAL_BATTERY_PCT = 20
 
 # Effects that read the keyboard (see KEY_EFFECTS). The key thread polls only while one of these runs.
 KEY_DRIVEN_EFFECTS = KEY_EFFECTS
@@ -236,9 +241,15 @@ KEEPALIVE_S = 0.6
 
 
 def pacing_for(status: PowerStatus) -> PacingProfile:
+    """Full speed until the battery runs low; then step down to save power."""
     if status.on_ac:
-        return PACING_AC
-    return PACING_SAVER if status.battery_saver else PACING_BATTERY
+        return PACING_FULL
+    pct = status.battery_percent
+    if status.battery_saver or 0 <= pct <= CRITICAL_BATTERY_PCT:
+        return PACING_SAVER
+    if 0 <= pct <= LOW_BATTERY_PCT:
+        return PACING_BATTERY
+    return PACING_FULL  # battery above 40% (or level unknown)
 
 
 # Mapping of Windows Virtual Key (VK) codes to HP 4-Zone Hardware Architecture:
