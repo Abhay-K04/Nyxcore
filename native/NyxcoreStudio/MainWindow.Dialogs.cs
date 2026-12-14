@@ -650,8 +650,8 @@ public sealed partial class MainWindow
                 if (apply)
                 {
                     _activeProfile = name;
-                    await LoadProfile(name);
-                    Toast($"Saved and loaded “{name}”", "success");
+                    if (await LoadProfile(name)) Toast($"Saved and loaded “{name}”", "success");
+                    else Toast($"Saved “{name}”", "success");
                 }
                 else Toast($"Saved “{name}”", "success");
             }

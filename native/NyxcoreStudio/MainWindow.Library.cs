@@ -68,8 +68,7 @@ public sealed partial class MainWindow
             var st = ActiveProfileState();
             if (st == null) return;
             var n = st.Value.Profile.Str("name");
-            await LoadProfile(n);
-            Toast($"{n} restored");
+            if (await LoadProfile(n)) Toast($"{n} restored");
         };
     }
 
@@ -574,8 +573,8 @@ public sealed partial class MainWindow
             active, group == "exclusive", false, async () =>
             {
                 _activeProfile = name;
-                await LoadProfile(name);
-                Toast($"{name} loaded");
+                RenderProfilesList();
+                if (await LoadProfile(name)) Toast($"{name} loaded");
             }, $"Load {name}", actions.ToArray());
     }
 }

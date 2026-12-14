@@ -119,8 +119,12 @@ public sealed partial class MainWindow : Window
 
         if (_appWindow.Presenter is OverlappedPresenter p)
         {
-            p.PreferredMinimumWidth = 900;
-            p.PreferredMinimumHeight = 620;
+            // The minimum is in screen pixels: scale the 900 x 620 layout minimum to the display's DPI
+            // (at 125 % it was 720 x 496, too small for the top bar and the Studio cards).
+            double scale = 1.0;
+            try { uint dpi = Native.GetDpiForWindow(_hwnd); if (dpi > 0) scale = dpi / 96.0; } catch { }
+            p.PreferredMinimumWidth = (int)Math.Round(900 * scale);
+            p.PreferredMinimumHeight = (int)Math.Round(620 * scale);
             p.Maximize();
         }
 
@@ -238,7 +242,7 @@ public sealed partial class MainWindow : Window
         bool narrowActions = width < 1320;
         foreach (var b in new[] { BtnSettings, BtnHide, BtnQuit }) SetIconOnly(b, narrowActions);
         StatusText.Visibility = width < 1100 ? Visibility.Collapsed : Visibility.Visible;
-        bool tabIconsOnly = width < 1180;
+        bool tabIconsOnly = width < 1300;  // wider: at ~1230 the Library label was cut off
         SetIconOnly(TabStudio, tabIconsOnly);
         SetIconOnly(TabLibrary, tabIconsOnly);
         FitProfilesGrid();
@@ -557,6 +561,7 @@ public sealed partial class MainWindow : Window
             },
             Opacity = 0,
             RenderTransform = new TranslateTransform { Y = 6 },
+            HorizontalAlignment = HorizontalAlignment.Center,  // centred in the stack, as on the web
         };
         _liveToasts.Add(border);
         ToastRegion.Children.Add(border);

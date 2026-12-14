@@ -188,6 +188,7 @@ public sealed partial class MainWindow
             RenderProfilesList();
         };
         ProfilesHost.SizeChanged += (_, _) => FitProfilesGrid();
+        EffectsScroll.SizeChanged += (_, _) => FitEffectsDeck();
 
         UpdateZonePillStyles();
         UpdateZoneSwatches();
@@ -384,12 +385,13 @@ public sealed partial class MainWindow
         if (profiles.Count > 0 && _rng.Next(3) == 0)
         {
             var name = profiles[_rng.Next(profiles.Count)].Str("name");
-            await LoadProfile(name);
-            if (_activeProfile == name)
+            bool loaded = await LoadProfile(name);
+            if (loaded && _activeProfile == name)
             {
                 Toast($"Surprise: {name}");
                 return;
             }
+            if (_profileLoading) return;  // another load is running and will win
         }
 
         // Otherwise a random effect from the whole list, minus still, dark-until-a-key and exclusive effects.
@@ -486,13 +488,30 @@ public sealed partial class MainWindow
                 _effectTiles[n] = tile;
                 EffectsDeck.Children.Add(tile);
             }
-            // More than 14 matches: fixed-height rows that scroll; otherwise two rows that fill the card.
-            EffectsDeck.RowHeight = searching ? 92 : double.NaN;
-            EffectsScroll.VerticalScrollMode = searching ? ScrollMode.Enabled : ScrollMode.Disabled;
-            EffectsScroll.VerticalScrollBarVisibility = searching ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
-            EffectsDeck.InvalidateMeasure();
+            _effectsSearching = searching;
+            FitEffectsDeck();
         }
         MarkActiveEffect(_effect);
+    }
+
+    private bool _effectsSearching;
+    private const double MinEffectRow = 66;
+
+    /// <summary>
+    /// More than 14 matches, or a window too short for two readable rows of tiles: fixed-height rows
+    /// that scroll. Otherwise two rows that fill the card.
+    /// </summary>
+    private void FitEffectsDeck()
+    {
+        double h = EffectsScroll.ActualHeight;
+        bool crowded = h > 0 && (h - EffectsDeck.Spacing) / 2 < MinEffectRow;
+        bool scroll = _effectsSearching || crowded;
+        double row = _effectsSearching ? 92 : crowded ? MinEffectRow + 14 : double.NaN;
+        if (EffectsDeck.RowHeight.Equals(row) && EffectsScroll.VerticalScrollMode == (scroll ? ScrollMode.Enabled : ScrollMode.Disabled)) return;
+        EffectsDeck.RowHeight = row;
+        EffectsScroll.VerticalScrollMode = scroll ? ScrollMode.Enabled : ScrollMode.Disabled;
+        EffectsScroll.VerticalScrollBarVisibility = scroll ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
+        EffectsDeck.InvalidateMeasure();
     }
 
     private Button BuildEffectTile(string name)
@@ -715,7 +734,7 @@ public sealed partial class MainWindow
         {
             Style = Ui.Style("NxPlain"),
             CornerRadius = new CornerRadius(9),
-            Padding = new Thickness(8, 5, 8, 5),
+            Padding = new Thickness(8, 3, 8, 3),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
@@ -726,7 +745,8 @@ public sealed partial class MainWindow
         string tip = $"{name} · {effect}{(exclusive ? " (exclusive)" : "")}";
         AutomationName(card, name);
 
-        var body = new Grid { RowSpacing = 3 };
+        // Fits a 40 px row (the smallest before the grid scrolls) without clipping the effect line.
+        var body = new Grid { RowSpacing = 1 };
         body.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         var top = new Grid { ColumnSpacing = 8, VerticalAlignment = VerticalAlignment.Center };
@@ -736,8 +756,10 @@ public sealed partial class MainWindow
         var meta = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         Grid.SetColumn(meta, 1);
         var title = Ui.Text(name, 12, "NxText", FontWeights.SemiBold);
+        title.LineHeight = 15;
+        title.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
         meta.Children.Add(title);
-        var tag = new TextBlock { FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Ui.Res("NxAccent"), TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap };
+        var tag = new TextBlock { FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Ui.Res("NxAccent"), TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap, LineHeight = 14, LineStackingStrategy = LineStackingStrategy.BlockLineHeight };
         if (exclusive)
         {
             tag.Foreground = Ui.Res("NxGold");
@@ -844,7 +866,37 @@ public sealed partial class MainWindow
         if (ok) await DeleteProfile(name);
     }
 
-    private async Task LoadProfile(string name)
+    // Profile loads run one at a time and the newest click wins: quick clicks used to send
+    // overlapping requests whose answers could arrive (and be applied) out of order.
+    private string? _queuedProfile;
+    private bool _profileLoading;
+
+    /// <summary>Load a profile. False if a newer click replaced it before it was sent, or it failed.</summary>
+    private async Task<bool> LoadProfile(string name)
+    {
+        if (_profileLoading)
+        {
+            _queuedProfile = name;
+            return false;
+        }
+        _profileLoading = true;
+        bool ok;
+        try
+        {
+            ok = await LoadProfileOnce(name);
+            while (_queuedProfile != null)
+            {
+                var next = _queuedProfile;
+                _queuedProfile = null;
+                ok = false;
+                if (await LoadProfileOnce(next)) Toast($"{next} loaded");
+            }
+        }
+        finally { _profileLoading = false; }
+        return ok;
+    }
+
+    private async Task<bool> LoadProfileOnce(string name)
     {
         try
         {
@@ -866,14 +918,16 @@ public sealed partial class MainWindow
                 });
                 MarkActiveEffect(prof.Str("effect"));
                 RenderProfilesList();
+                return true;
             }
-            else Toast($"Couldn't load {name}", "error");
+            Toast($"Couldn't load {name}", "error");
         }
         catch (Exception e)
         {
             Log.Error("LoadProfile", e);
             Toast($"Couldn't load {name}", "error");
         }
+        return false;
     }
 
     /// <summary>Returns an error message, or null on success.</summary>

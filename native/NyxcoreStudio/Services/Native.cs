@@ -23,6 +23,9 @@ internal static partial class Native
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
     public static extern int SetCurrentProcessExplicitAppUserModelID(string appId);
 
+    [DllImport("user32.dll")]
+    public static extern uint GetDpiForWindow(IntPtr hWnd);
+
     public const int SW_RESTORE = 9;
 
     public static void MessageBox(string text, string caption) => MessageBoxW(IntPtr.Zero, text, caption, 0x40);
