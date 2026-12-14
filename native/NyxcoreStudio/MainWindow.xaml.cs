@@ -16,6 +16,8 @@ using Microsoft.UI.Xaml.Media.Animation;
 using Nyxcore.Studio.Services;
 using Windows.System;
 using WinRT.Interop;
+using DispatcherQueue = Microsoft.UI.Dispatching.DispatcherQueue;
+using DispatcherQueueTimer = Microsoft.UI.Dispatching.DispatcherQueueTimer;
 
 namespace Nyxcore.Studio;
 

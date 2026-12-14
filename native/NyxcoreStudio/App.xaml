@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <Application
     x:Class="Nyxcore.Studio.App"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -9,6 +9,36 @@
             <ResourceDictionary.MergedDictionaries>
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
             </ResourceDictionary.MergedDictionaries>
+
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Dark">
+                    <!-- Text boxes draw no chrome of their own: each sits in an NxField border (like the page's inputs). -->
+                    <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
+                    <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
+                    <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
+                    <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
+                    <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
+                    <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
+                    <SolidColorBrush x:Key="TextControlForeground" Color="#E9EDF4" />
+                    <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="#E9EDF4" />
+                    <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#E9EDF4" />
+                    <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#6E778A" />
+                    <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#6E778A" />
+                    <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#6E778A" />
+                    <SolidColorBrush x:Key="TextControlSelectionHighlightColor" Color="#662DD4EE" />
+                    <SolidColorBrush x:Key="TextControlButtonForeground" Color="#6E778A" />
+                    <SolidColorBrush x:Key="TextControlButtonForegroundPointerOver" Color="#E9EDF4" />
+
+                    <SolidColorBrush x:Key="ComboBoxBackground" Color="#181C25" />
+                    <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#1D2230" />
+                    <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#212633" />
+                    <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#21FFFFFF" />
+                    <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#33FFFFFF" />
+                    <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#181C25" />
+                    <SolidColorBrush x:Key="FlyoutPresenterBackground" Color="#12151C" />
+                    <SolidColorBrush x:Key="FlyoutBorderThemeBrush" Color="#21FFFFFF" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
 
             <!-- Theme: the same tokens as the Studio page (style.css :root). -->
             <Color x:Key="NxBgColor">#0B0D12</Color>
@@ -54,35 +84,6 @@
             <Color x:Key="SystemAccentColorDark2">#0891B2</Color>
             <Color x:Key="SystemAccentColorDark3">#0E7490</Color>
 
-            <ResourceDictionary.ThemeDictionaries>
-                <ResourceDictionary x:Key="Dark">
-                    <!-- Text boxes draw no chrome of their own: each sits in an NxField border (like the page's inputs). -->
-                    <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
-                    <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
-                    <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
-                    <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
-                    <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
-                    <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
-                    <SolidColorBrush x:Key="TextControlForeground" Color="#E9EDF4" />
-                    <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="#E9EDF4" />
-                    <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#E9EDF4" />
-                    <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#6E778A" />
-                    <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#6E778A" />
-                    <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#6E778A" />
-                    <SolidColorBrush x:Key="TextControlSelectionHighlightColor" Color="#662DD4EE" />
-                    <SolidColorBrush x:Key="TextControlButtonForeground" Color="#6E778A" />
-                    <SolidColorBrush x:Key="TextControlButtonForegroundPointerOver" Color="#E9EDF4" />
-
-                    <SolidColorBrush x:Key="ComboBoxBackground" Color="#181C25" />
-                    <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#1D2230" />
-                    <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#212633" />
-                    <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#21FFFFFF" />
-                    <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#33FFFFFF" />
-                    <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#181C25" />
-                    <SolidColorBrush x:Key="FlyoutPresenterBackground" Color="#12151C" />
-                    <SolidColorBrush x:Key="FlyoutBorderThemeBrush" Color="#21FFFFFF" />
-                </ResourceDictionary>
-            </ResourceDictionary.ThemeDictionaries>
 
             <Style TargetType="TextBox" BasedOn="{StaticResource DefaultTextBoxStyle}">
                 <Setter Property="MinHeight" Value="0" />
