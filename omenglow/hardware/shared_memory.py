@@ -32,6 +32,8 @@ class SharedMemoryLighting:
         self._mutex_handle: Optional[int] = None
         self._last_written_colors: Optional[List[Tuple[int, int, int]]] = None
         self._last_written_time: float = 0.0
+        # True when the last write_colors call skipped the write (nothing visible changed)
+        self.last_skipped: bool = False
 
     def _ensure_open(self) -> bool:
         if self._shm is not None:
@@ -123,6 +125,8 @@ class SharedMemoryLighting:
         colors: List[Tuple[int, int, int]],
         lightbar_type: int = -1,
         timeout_ms: int = 35,
+        min_delta: int = 0,
+        keepalive_s: float = 0.60,
     ) -> bool:
         """Write 4 zone colors into the shared memory buffer for LightStudioHelper to pick up.
         Includes frame deduplication to avoid redundant writes when static.
@@ -136,17 +140,23 @@ class SharedMemoryLighting:
         :param colors: List of 4 (R, G, B) tuples in logical order [WASD, Left, Middle, Right].
         :param lightbar_type: Mode type (-1 for standard keyboard, 1 for lightbar)
         :param timeout_ms: Mutex acquisition timeout in milliseconds.
-        :return: True on success.
+        :param min_delta: Skip the write if no channel moved by more than this since the last
+            write (0 = skip only identical frames). Used on battery to drop invisible changes.
+        :param keepalive_s: Even an unchanged frame is re-sent after this long.
+        :return: True on success (or when skipped); `last_skipped` says which.
         """
         if len(colors) != 4:
             raise ValueError("Exactly 4 zone colors are required.")
 
         now = time.perf_counter()
-        # Deduplication: If colors haven't changed and within refresh window, skip expensive write
-        if (self._last_written_colors is not None
-                and colors == self._last_written_colors
-                and (now - self._last_written_time) < 0.60):
-            return True
+        # Deduplication: If colors haven't (visibly) changed and within refresh window, skip expensive write
+        last = self._last_written_colors
+        if last is not None and (now - self._last_written_time) < keepalive_s:
+            if colors == last or (min_delta > 0 and all(
+                    abs(a - b) <= min_delta for c1, c2 in zip(colors, last) for a, b in zip(c1, c2))):
+                self.last_skipped = True
+                return True
+        self.last_skipped = False
 
         if not self._ensure_open():
             return False
