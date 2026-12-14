@@ -532,7 +532,7 @@ def _library_payload() -> dict:
         "effects": effects,
         "custom_effects": custom_effects.list(),
         "patterns": [{"id": k, "description": v} for k, v in CUSTOM_PATTERNS.items()],
-        "categories": ["Calm", "Flow", "Energetic", "Nature", "Reactive"],
+        "categories": ["Signature", "Calm", "Flow", "Energetic", "Nature", "Reactive"],
         "exclusive_effects": sorted(EXCLUSIVE_EFFECT_NAMES),
         "exclusive_owners": EXCLUSIVE_OWNERS,
     }

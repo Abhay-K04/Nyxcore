@@ -4,7 +4,7 @@
  * Uses the shared state and helpers from app.js (currentEffect, cachedProfilesData, loadProfile, ...).
  */
 
-const LIB_EFFECT_FILTERS = ["All", "Calm", "Flow", "Energetic", "Nature", "Reactive", "Custom"];
+const LIB_EFFECT_FILTERS = ["All", "Signature", "Calm", "Flow", "Energetic", "Nature", "Reactive", "Custom"];
 const LIB_PROFILE_FILTERS = [
     { id: "all", label: "All" },
     { id: "exclusive", label: "Exclusive" },
@@ -220,7 +220,9 @@ function renderChips(container, items, active, onPick) {
 // -------------------------------------------------------------
 
 function libEffectItems() {
-    const builtins = lib.effects.map(e => ({ ...e, custom: false }));
+    // Signature effects lead the list; the rest keep their order.
+    const builtins = lib.effects.map(e => ({ ...e, custom: false }))
+        .sort((a, b) => (b.category === "Signature") - (a.category === "Signature"));
     const customs = lib.customEffects.map(e => ({
         name: e.name,
         category: "Custom",

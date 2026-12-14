@@ -1512,6 +1512,7 @@ button.badge:hover { background: rgba(45, 212, 238, 0.22); }
 .tag-energetic { color: #FDA4AF; background: rgba(251, 113, 133, 0.14); }
 .tag-nature { color: #86EFAC; background: rgba(52, 211, 153, 0.14); }
 .tag-reactive { color: #FCD34D; background: rgba(251, 191, 36, 0.14); }
+.tag-signature { color: #F0ABFC; background: linear-gradient(90deg, rgba(217, 70, 239, 0.18), rgba(99, 102, 241, 0.18)); }
 .tag-custom, .tag-yours { color: #C4B5FD; background: rgba(167, 139, 250, 0.16); }
 .tag-new { color: var(--gold); background: rgba(245, 192, 74, 0.13); }
 .tag-classic { color: var(--text-2); }

@@ -91,7 +91,12 @@ const EFFECT_ICONS = {
     "Key Heatmap": "🗺️",
     "Chameleon": "🦎",
     "Center Burst": "💥",
-    "Morse Code": "📶"
+    "Morse Code": "📶",
+    "Newton's Cradle": "🎱",
+    "Orbit": "🪐",
+    "Beat Sequencer": "🥁",
+    "Charge Up": "🔋",
+    "Echo Chamber": "🔁"
 };
 const CUSTOM_EFFECT_ICON = "🎛️";
 
@@ -129,7 +134,7 @@ function getProfileIcon(name) {
         "vegas strip": "🎰", "yin & yang": "☯️", "mood ring": "💍", "big bang": "💥",
         "omen signal": "📶", "royal velvet": "👑", "typewriter": "📝", "sonar ping": "📡",
         "speed demon": "🏎️", "daylight": "🌤️",
-        "phantom eclipse": "🌘", "dimension rift": "🌀", "dragon's breath": "🐉", "zone hunter": "🎯",
+        "bass drop": "🎧", "phantom eclipse": "🌘", "dimension rift": "🌀", "dragon's breath": "🐉", "zone hunter": "🎯",
     };
     if (NEW_PRESET_ICONS[n]) return NEW_PRESET_ICONS[n];
     if (n.includes("apex") || n.includes("vanguard")) return "🛡️";
