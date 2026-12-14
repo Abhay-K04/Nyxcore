@@ -28,8 +28,10 @@ from flask import Flask, Response, jsonify, render_template, request, send_from_
 
 from ..hardware.shared_memory import SharedMemoryLighting
 from ..hardware.handover import OlsHandoverManager, ControlOwner
-from ..effects.engine import AnimationEngine, EffectType, parse_effect_type
-from ..profiles.manager import Profile, ProfileManager
+from ..effects.engine import (AnimationEngine, CUSTOM_PATTERNS, EFFECT_INFO, STUDIO_EFFECTS,
+                              EffectType, parse_effect_type)
+from ..effects.custom import CustomEffectError, CustomEffectManager
+from ..profiles.manager import BUILTIN_PRESET_NAMES, LIBRARY_PRESET_NAMES, Profile, ProfileManager
 from ..state import StateManager
 
 # Silence standard werkzeug HTTP request logs for ultra-clean console output
@@ -101,6 +103,7 @@ def enforce_local_access():
 # Global State & Controllers
 shm = SharedMemoryLighting()
 profiles_mgr = ProfileManager()
+custom_effects = CustomEffectManager()
 state_mgr = StateManager()
 
 # Event queues for Server-Sent Events (SSE)
@@ -130,6 +133,15 @@ def on_engine_frame(colors: List[Tuple[int, int, int]]):
 
 
 engine = AnimationEngine(shm=shm, on_frame=on_engine_frame)
+
+
+def apply_effect_by_name(name: str) -> None:
+    """Run a built-in effect, or a custom one from the Library, by its name."""
+    custom = custom_effects.get(name)
+    if custom:
+        engine.set_custom_effect(custom)
+    else:
+        engine.set_effect(parse_effect_type(name))
 
 
 def broadcast_sse(data: dict):
@@ -178,7 +190,7 @@ def get_status():
         "ols_running": handover.is_ols_running(),
         "ols_pid": handover.get_ols_pid(),
         "ols_helper": handover.is_helper_running(),
-        "effect": engine.effect.value,
+        "effect": engine.effect_name,
         "speed": engine.speed,
         "brightness": engine.brightness,
         "zone_colors": engine.zone_colors,
@@ -188,7 +200,7 @@ def get_status():
         "active_profile": state_mgr.state.get("active_profile", ""),
         "autostart": state_mgr.is_autostart_registered(),
         "close_to_tray": bool(state_mgr.state.get("close_to_tray", True)),
-        "effects_list": [e.value for e in EffectType if e != EffectType.APEX_OVERDRIVE],
+        "effects_list": list(STUDIO_EFFECTS),
     })
 
 
@@ -295,8 +307,11 @@ def api_reactive_trigger():
 def set_effect():
     data = request.json or {}
     if "effect" in data:
-        eff = parse_effect_type(data["effect"])
-        engine.set_effect(eff)
+        name = str(data["effect"])
+        custom = custom_effects.get(name)
+        apply_effect_by_name(name)
+        if custom and "speed" not in data:
+            engine.speed = custom["speed"]
 
     if "speed" in data:
         engine.speed = max(0.1, min(5.0, float(data["speed"])))
@@ -309,14 +324,14 @@ def set_effect():
         engine.resume()
 
     state_mgr.save_state({
-        "effect": engine.effect.value,
+        "effect": engine.effect_name,
         "speed": engine.speed,
         "brightness": engine.brightness,
         "owner": "OmenPulse"
     })
     return jsonify({
         "success": True,
-        "effect": engine.effect.value,
+        "effect": engine.effect_name,
         "speed": engine.speed,
         "brightness": engine.brightness,
     })
@@ -331,7 +346,7 @@ def load_profile():
         return jsonify({"success": False, "error": "Profile not found"}), 404
 
     engine.set_all_colors(profile.zone_colors)
-    engine.set_effect(parse_effect_type(profile.effect))
+    apply_effect_by_name(profile.effect)
     engine.speed = profile.speed
     engine.brightness = profile.brightness
 
@@ -341,7 +356,7 @@ def load_profile():
 
     state_mgr.save_state({
         "active_profile": name,
-        "effect": engine.effect.value,
+        "effect": engine.effect_name,
         "speed": engine.speed,
         "brightness": engine.brightness,
         "zone_colors": engine.zone_colors,
@@ -367,12 +382,42 @@ def save_profile():
     if not _valid_profile_name(name):
         return jsonify({"success": False, "error": "Use up to 48 characters, without \\ / : * ? \" < > |"}), 400
 
+    if name in BUILTIN_PRESET_NAMES or name in LIBRARY_PRESET_NAMES:
+        return jsonify({"success": False, "error": f"'{name}' is a built-in profile. Pick another name."}), 400
+
+    # The Library's profile editor sends its own settings; the Studio's "Save current" sends none.
+    try:
+        effect = str(data["effect"]) if "effect" in data else engine.effect_name
+        speed = max(0.1, min(5.0, float(data["speed"]))) if "speed" in data else engine.speed
+        brightness = max(0.0, min(1.0, float(data["brightness"]))) if "brightness" in data else engine.brightness
+        if "zone_colors" in data:
+            raw = data["zone_colors"]
+            if not isinstance(raw, list) or len(raw) != 4:
+                raise ValueError
+            zone_colors = [tuple(max(0, min(255, int(v))) for v in c) for c in raw]
+            if any(len(c) != 3 for c in zone_colors):
+                raise ValueError
+        else:
+            zone_colors = engine.zone_colors
+    except (TypeError, ValueError):
+        return jsonify({"success": False, "error": "Those profile settings aren't valid."}), 400
+    if not custom_effects.get(effect) and parse_effect_type(effect).value.lower() != effect.lower() \
+            and parse_effect_type(effect) == EffectType.STATIC:
+        return jsonify({"success": False, "error": f"Unknown effect '{effect}'."}), 400
+
+    original = str(data.get("original_name", "")).strip()
+    if original and original != name and _valid_profile_name(original) \
+            and original not in BUILTIN_PRESET_NAMES and original not in LIBRARY_PRESET_NAMES:
+        profiles_mgr.delete_profile(original)
+        if state_mgr.state.get("active_profile") == original:
+            state_mgr.save_state({"active_profile": name})
+
     profile = Profile(
         name=name,
-        effect=engine.effect.value,
-        speed=engine.speed,
-        brightness=engine.brightness,
-        zone_colors=engine.zone_colors,
+        effect=effect,
+        speed=speed,
+        brightness=brightness,
+        zone_colors=zone_colors,
     )
     profiles_mgr.save_profile(profile)
     return jsonify({
@@ -387,12 +432,83 @@ def save_profile():
 def delete_profile():
     data = request.json or {}
     name = data.get("name", "")
-    deleted = _valid_profile_name(name) and profiles_mgr.delete_profile(name)
+    deleted = (_valid_profile_name(name) and name not in BUILTIN_PRESET_NAMES
+               and name not in LIBRARY_PRESET_NAMES and profiles_mgr.delete_profile(name))
     return jsonify({
         "success": deleted,
         "profiles": profiles_mgr.list_profiles(),
         "profiles_data": profiles_mgr.get_all_profiles_data()
     })
+
+
+def _library_payload() -> dict:
+    effects = []
+    for e in EffectType:
+        if e in (EffectType.APEX_OVERDRIVE, EffectType.CUSTOM):
+            continue
+        category, description = EFFECT_INFO.get(e.value, ("Flow", ""))
+        effects.append({
+            "name": e.value,
+            "category": category,
+            "description": description,
+            "studio": e.value in STUDIO_EFFECTS,
+        })
+    return {
+        "effects": effects,
+        "custom_effects": custom_effects.list(),
+        "patterns": [{"id": k, "description": v} for k, v in CUSTOM_PATTERNS.items()],
+        "categories": ["Calm", "Flow", "Energetic", "Nature", "Reactive"],
+    }
+
+
+@app.route("/api/library")
+def get_library():
+    return jsonify(_library_payload())
+
+
+@app.route("/api/custom-effect/save", methods=["POST"])
+def save_custom_effect():
+    data = request.json or {}
+    original = str(data.get("original_name", "")).strip()
+    try:
+        saved = custom_effects.save(data, replace=original or None)
+    except CustomEffectError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
+    except OSError:
+        return jsonify({"success": False, "error": "Couldn't write the custom effects file."}), 500
+
+    # Keep profiles that used the old name working after a rename.
+    if original and original.lower() != saved["name"].lower():
+        for prof_data in profiles_mgr.get_all_profiles_data():
+            if prof_data["effect"].lower() == original.lower() and not prof_data["builtin"]:
+                prof = profiles_mgr.load_profile(prof_data["name"])
+                if prof:
+                    prof.effect = saved["name"]
+                    profiles_mgr.save_profile(prof)
+
+    # If the edited effect is running, show the change straight away.
+    running = engine.effect == EffectType.CUSTOM and engine.custom_effect and \
+        engine.custom_effect.get("name", "").lower() in (saved["name"].lower(), original.lower())
+    if running:
+        engine.set_custom_effect(saved)
+        state_mgr.save_state({"effect": engine.effect_name})
+    payload = _library_payload()
+    payload.update({"success": True, "effect": saved, "profiles_data": profiles_mgr.get_all_profiles_data()})
+    return jsonify(payload)
+
+
+@app.route("/api/custom-effect/delete", methods=["POST"])
+def delete_custom_effect():
+    data = request.json or {}
+    name = str(data.get("name", "")).strip()
+    deleted = custom_effects.delete(name)
+    if deleted and engine.effect == EffectType.CUSTOM and engine.custom_effect \
+            and engine.custom_effect.get("name", "").lower() == name.lower():
+        engine.set_effect(EffectType.STATIC)
+        state_mgr.save_state({"effect": engine.effect_name})
+    payload = _library_payload()
+    payload.update({"success": deleted, "effect": engine.effect_name})
+    return jsonify(payload)
 
 
 @app.route("/api/stream")
@@ -408,7 +524,7 @@ def sse_stream():
             "type": "init",
             "owner": handover.current_owner.value,
             "ols_running": handover.is_ols_running(),
-            "effect": engine.effect.value,
+            "effect": engine.effect_name,
             "speed": engine.speed,
             "brightness": engine.brightness,
             "zone_colors": engine.zone_colors,
@@ -440,10 +556,15 @@ def start_server(port: int = 54321):
 
     # 2. Restore saved effect
     saved_effect = state_mgr.state.get("effect", "Static")
-    for e in EffectType:
-        if e.value == saved_effect:
-            engine.effect = e
-            break
+    custom = custom_effects.get(saved_effect)
+    if custom:
+        engine.effect = EffectType.CUSTOM
+        engine.custom_effect = custom
+    else:
+        for e in EffectType:
+            if e.value == saved_effect:
+                engine.effect = e
+                break
 
     # 3. Restore saved speed & brightness
     engine.speed = float(state_mgr.state.get("speed", 1.0))

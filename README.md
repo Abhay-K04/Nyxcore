@@ -106,8 +106,10 @@ py -3.11 main.py --background
 ## Key Features
 
 - **Coexistence Mode**: One-click handover between OmenFLUX and manufacturer lighting services with zero process crashes.
-- **14 Procedural Lighting Effects**: Smooth, 60 FPS animation routines including wave sweeps, breathing oscillations, cardiac pulses, plasma resonance, and reactive typing ripples.
-- **20 Curated Preset Profiles**: Instant aesthetic themes ranging from vibrant esports setups to calming pastel palettes (*Apex Vanguard*, *Sakura Blossom*, *Quantum Prism*, *Synthwave 1984*, *Cyberpunk 2077*, and more).
+- **24 Procedural Lighting Effects**: Smooth, 60 FPS animation routines including wave sweeps, breathing oscillations, cardiac pulses, plasma resonance, and reactive typing ripples. The 14 classics sit on the Studio tab; 10 more (*Ocean Tide*, *Lava Lamp*, *Police Lights*, *Candlelight*, *Rainbow Chase*, *Comet Trail*, *Thunderstorm*, *Sunrise Drift*, *Neon Sign*, *Dual Tone*) live in the Library.
+- **32 Curated Preset Profiles**: Instant aesthetic themes ranging from vibrant esports setups to calming pastel palettes (*Apex Vanguard*, *Sakura Blossom*, *Quantum Prism*, *Synthwave 1984*, *Cyberpunk 2077*, *Coral Reef*, *Golden Hour*, *Vegas Strip*, and more).
+- **Library Tab**: Browse every effect and profile, filter by mood (Calm, Flow, Energetic, Nature, Reactive) or by Classic / New / Yours, and search.
+- **Custom Effects and Profiles**: Build your own effect from a pattern (pulse, wave, chase, flash, cycle, twinkle) and 2-6 colours, or a profile from any effect with four zone colours, speed and brightness. Copy a built-in profile to tweak it. Custom effects are saved in `%APPDATA%\OmenFLUX\custom_effects.json`.
 - **Chroma Studio with Lighter Colors**: Circular HSV color canvas with an intelligent palette randomizer that generates pastel, tint, accent, and neon colorways.
 - **Photorealistic Virtual Keyboard**: Interactive 3D keycaps with physical typing feedback, WASD cluster callout, and translucent underglow diffusion.
 - **Deep Power Optimization**: Dynamic sleep throttling (100 ms) during static states to allow CPU C-states and preserve laptop battery life.
@@ -225,7 +227,8 @@ OmenFLUX/
 └── omenglow/                   # Core application package
     ├── assets/                 # Icons, emblems, and graphic assets
     ├── effects/
-    │   └── engine.py           # 60 FPS animation engine & effects routines
+    │   ├── engine.py           # 60 FPS animation engine & effects routines
+    │   └── custom.py           # Custom (user-made) effects storage and validation
     ├── hardware/
     │   ├── shared_memory.py    # Win32 Memory-Mapped File IPC pipeline
     │   ├── handover.py         # Process suspension and handover controller
@@ -240,7 +243,7 @@ OmenFLUX/
         │   └── index.html      # Desktop studio interface
         └── static/
             ├── css/            # Studio theme (dark, system fonts)
-            └── js/             # Frontend logic, keyboard model, and color wheel
+            └── js/             # Frontend logic, Library tab, keyboard model, and color wheel
 ```
 
 ---

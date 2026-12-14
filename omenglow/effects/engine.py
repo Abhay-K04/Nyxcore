@@ -45,6 +45,65 @@ class EffectType(Enum):
     AUDIO_PULSE = "Audio Pulse (Ambient)"
     REACTIVE = "Reactive Ripple"
     APEX_OVERDRIVE = "Apex Overdrive"  # Exclusive high-octane kinetic combo engine for Apex Vanguard
+    # Library effects (added with the Library tab)
+    OCEAN_TIDE = "Ocean Tide"
+    LAVA_LAMP = "Lava Lamp"
+    POLICE = "Police Lights"
+    CANDLE = "Candlelight"
+    RAINBOW_CHASE = "Rainbow Chase"
+    COMET = "Comet Trail"
+    THUNDERSTORM = "Thunderstorm"
+    SUNRISE = "Sunrise Drift"
+    NEON_SIGN = "Neon Sign"
+    DUAL_TONE = "Dual Tone"
+    # A user-made effect from the Library; its definition lives in AnimationEngine.custom_effect
+    CUSTOM = "Custom"
+
+
+# The original 14 effects shown on the Studio tab (the Library shows every effect).
+STUDIO_EFFECTS: Tuple[str, ...] = (
+    "Static", "Breathing", "Color Wave", "Spectrum Cycle", "Heartbeat", "Knight Rider Scanner",
+    "Prismatic Aurora", "Plasma Pulse", "Cyber Glitch", "Cosmic Starlight", "Binary Cascade",
+    "Solar Flare", "Audio Pulse (Ambient)", "Reactive Ripple",
+)
+
+# Library metadata: category and a one-line description for every built-in effect.
+EFFECT_INFO: Dict[str, Tuple[str, str]] = {
+    "Static": ("Calm", "Solid colour on each zone. Uses almost no CPU."),
+    "Breathing": ("Calm", "Slow fade in and out, like breathing."),
+    "Color Wave": ("Flow", "A wave of brightness travels across the zones."),
+    "Spectrum Cycle": ("Flow", "Cycles through every hue of the rainbow."),
+    "Heartbeat": ("Energetic", "A double pulse, like a heartbeat."),
+    "Knight Rider Scanner": ("Energetic", "A beam sweeps left and right."),
+    "Prismatic Aurora": ("Nature", "Drifting greens, teals and violets like the northern lights."),
+    "Plasma Pulse": ("Flow", "Your colours ripple and shift like plasma."),
+    "Cyber Glitch": ("Energetic", "Glitchy strobes and digital snaps."),
+    "Cosmic Starlight": ("Calm", "Zones twinkle at random like stars."),
+    "Binary Cascade": ("Energetic", "Fast falling data streams."),
+    "Solar Flare": ("Nature", "Flickering fire in reds, oranges and gold."),
+    "Audio Pulse (Ambient)": ("Energetic", "A bass-like throb with a mid-range swell."),
+    "Reactive Ripple": ("Reactive", "Each zone lights up when you press a key in it."),
+    "Ocean Tide": ("Nature", "Blue-green swells roll in and out like waves on a shore."),
+    "Lava Lamp": ("Calm", "Your colours slowly blend into each other like wax in a lava lamp."),
+    "Police Lights": ("Energetic", "Red and blue emergency flashes, left versus right."),
+    "Candlelight": ("Calm", "A warm, gentle candle flicker."),
+    "Rainbow Chase": ("Flow", "Rainbow colours chase each other across the keyboard."),
+    "Comet Trail": ("Energetic", "A bright head races across the zones with a fading tail."),
+    "Thunderstorm": ("Nature", "Dim storm clouds broken by sudden lightning strikes."),
+    "Sunrise Drift": ("Nature", "Night blue slowly warms to sunrise orange and back."),
+    "Neon Sign": ("Energetic", "Steady neon tubes that buzz and flicker now and then."),
+    "Dual Tone": ("Flow", "Zones 1-2 and 3-4 swap colours with a smooth crossfade."),
+}
+
+# Patterns a custom effect can be built from, with descriptions for the Library.
+CUSTOM_PATTERNS: Dict[str, str] = {
+    "pulse": "All zones breathe together, moving through your colours.",
+    "wave": "Your colours flow across the zones as a moving gradient.",
+    "chase": "One lit zone runs across the keyboard, changing colour each lap.",
+    "flash": "Sharp flashes that step through your colours.",
+    "cycle": "Every zone fades smoothly through your colours, slightly offset.",
+    "twinkle": "Zones twinkle at random in your colours.",
+}
 
 
 # Backward compatibility aliases for legacy profile configurations
@@ -207,6 +266,26 @@ class AnimationEngine:
         self._cascade_positions: List[float] = [0.0, 0.25, 0.5, 0.75]
         self._overdrive_heat: float = 0.0
         self._last_heat_tick: float = time.perf_counter()
+        self._flash_until: List[float] = [0.0, 0.0, 0.0, 0.0]
+        self._next_flash_tick: float = 0.0
+        self._neon_off_until: List[float] = [0.0, 0.0, 0.0, 0.0]
+
+        # Definition of the active custom effect: {"name", "pattern", "colors": [(r, g, b), ...]}
+        self.custom_effect: Optional[dict] = None
+
+    @property
+    def effect_name(self) -> str:
+        """Display/save name of the running effect (a custom effect's own name)."""
+        if self.effect == EffectType.CUSTOM and self.custom_effect:
+            return self.custom_effect.get("name", "Custom")
+        return self.effect.value
+
+    def set_custom_effect(self, definition: dict):
+        """Run a user-made effect from the Library."""
+        with self._lock:
+            self.custom_effect = definition
+            self.effect = EffectType.CUSTOM
+            self.trigger_transition()
 
     def trigger_transition(self):
         """Initiate a smooth Hermite cubic cross-fade from current rendered frame."""
@@ -220,6 +299,8 @@ class AnimationEngine:
     def set_effect(self, effect: EffectType):
         """Switch effect mode with smooth transition cross-fade."""
         with self._lock:
+            if effect != EffectType.CUSTOM:
+                self.custom_effect = None
             if self.effect != effect:
                 self.effect = effect
                 self.trigger_transition()
@@ -664,4 +745,192 @@ class AnimationEngine:
 
             return frames
 
+        # ---- Library effects -------------------------------------------------
+
+        elif self.effect == EffectType.OCEAN_TIDE:
+            frames = []
+            for i in range(4):
+                swell = (math.sin(scaled_t * 1.1 - i * 0.9) + 1.0) / 2.0
+                foam = max(0.0, math.sin(scaled_t * 1.1 - i * 0.9 - 0.6)) ** 8
+                hue = 0.50 + 0.08 * swell          # teal -> blue
+                val = (0.25 + 0.75 * swell ** 1.4) * bri
+                r, g, b = hsv_to_rgb255(hue, 0.95 - 0.6 * foam, val)
+                frames.append((min(255, r + int(120 * foam * bri)), min(255, g + int(120 * foam * bri)), b))
+            return frames
+
+        elif self.effect == EffectType.LAVA_LAMP:
+            frames = []
+            for i in range(4):
+                a = (math.sin(scaled_t * 0.35 + i * 1.7) + 1.0) / 2.0
+                bmix = (math.sin(scaled_t * 0.23 - i * 0.9 + 1.0) + 1.0) / 2.0
+                c1 = self.zone_colors[i]
+                c2 = self.zone_colors[(i + 1) % 4]
+                c3 = self.zone_colors[(i + 2) % 4]
+                col = interpolate_rgb(interpolate_rgb(c1, c2, a), c3, bmix * 0.5)
+                lvl = (0.55 + 0.45 * a) * bri
+                frames.append((int(col[0] * lvl), int(col[1] * lvl), int(col[2] * lvl)))
+            return frames
+
+        elif self.effect == EffectType.POLICE:
+            phase = int(scaled_t * 6) % 12
+            red, blue = (255, 0, 20), (0, 40, 255)
+            left_on = phase in (0, 2)
+            right_on = phase in (6, 8)
+            frames = []
+            for i in range(4):
+                if i < 2:
+                    c, on = red, left_on
+                else:
+                    c, on = blue, right_on
+                lvl = (1.0 if on else 0.04) * bri
+                frames.append((int(c[0] * lvl), int(c[1] * lvl), int(c[2] * lvl)))
+            return frames
+
+        elif self.effect == EffectType.CANDLE:
+            frames = []
+            for i in range(4):
+                flick = (0.72
+                         + 0.14 * math.sin(scaled_t * 7.3 + i * 1.9)
+                         + 0.08 * math.sin(scaled_t * 13.1 - i * 2.7)
+                         + 0.06 * math.sin(scaled_t * 2.1 + i))
+                lvl = max(0.35, min(1.0, flick)) * bri
+                frames.append((int(255 * lvl), int(140 * lvl * lvl), int(40 * lvl ** 3)))
+            return frames
+
+        elif self.effect == EffectType.RAINBOW_CHASE:
+            frames = []
+            for i in range(4):
+                hue = (scaled_t * 0.45 - i * 0.25) % 1.0
+                frames.append(hsv_to_rgb255(hue, 1.0, bri))
+            return frames
+
+        elif self.effect == EffectType.COMET:
+            pos = (scaled_t * 1.6) % 5.0 - 0.5      # head travels 0 -> 3 then off the edge
+            frames = []
+            for i in range(4):
+                d = pos - i
+                if d < 0:
+                    lvl = max(0.0, 1.0 + d * 3.0)           # just ahead of the head
+                else:
+                    lvl = math.exp(-d * 1.6)                # tail behind the head
+                lvl = max(0.03, min(1.0, lvl))
+                base = self.zone_colors[i]
+                tip = max(0.0, 1.0 - abs(d) * 2.5)
+                frames.append((int(min(255, base[0] * lvl + 200 * tip) * bri),
+                               int(min(255, base[1] * lvl + 200 * tip) * bri),
+                               int(min(255, base[2] * lvl + 200 * tip) * bri)))
+            return frames
+
+        elif self.effect == EffectType.THUNDERSTORM:
+            now = time.perf_counter()
+            if now > self._next_flash_tick:
+                self._next_flash_tick = now + random.uniform(1.2, 4.0) / max(0.3, self.speed)
+                hit = random.sample(range(4), random.randint(1, 4))
+                for z in hit:
+                    self._flash_until[z] = now + random.uniform(0.05, 0.18)
+            frames = []
+            for i in range(4):
+                cloud = 0.12 + 0.08 * (math.sin(scaled_t * 0.6 + i * 1.4) + 1.0) / 2.0
+                if now < self._flash_until[i]:
+                    frames.append((int(230 * bri), int(235 * bri), int(255 * bri)))
+                else:
+                    frames.append((int(40 * cloud * bri), int(60 * cloud * bri), int(255 * cloud * bri)))
+            return frames
+
+        elif self.effect == EffectType.SUNRISE:
+            frames = []
+            day = (math.sin(scaled_t * 0.25) + 1.0) / 2.0
+            night, dawn, sun = (20, 30, 120), (255, 80, 60), (255, 190, 60)
+            for i in range(4):
+                p = max(0.0, min(1.0, day * 1.3 - i * 0.1))
+                col = interpolate_rgb(night, dawn, min(1.0, p * 2.0))
+                if p > 0.5:
+                    col = interpolate_rgb(dawn, sun, (p - 0.5) * 2.0)
+                frames.append((int(col[0] * bri), int(col[1] * bri), int(col[2] * bri)))
+            return frames
+
+        elif self.effect == EffectType.NEON_SIGN:
+            now = time.perf_counter()
+            if random.random() < 0.02 * max(0.3, self.speed):
+                z = random.randint(0, 3)
+                self._neon_off_until[z] = now + random.uniform(0.04, 0.12)
+            frames = []
+            for i in range(4):
+                buzz = 0.9 + 0.1 * math.sin(scaled_t * 50.0 + i)
+                lvl = (0.15 if now < self._neon_off_until[i] else buzz) * bri
+                r, g, b = self.zone_colors[i]
+                frames.append((int(r * lvl), int(g * lvl), int(b * lvl)))
+            return frames
+
+        elif self.effect == EffectType.DUAL_TONE:
+            mix = (math.sin(scaled_t * 0.9) + 1.0) / 2.0
+            ca = self.zone_colors[0]
+            cb = self.zone_colors[3]
+            frames = []
+            for i in range(4):
+                t_mix = mix if i < 2 else 1.0 - mix
+                col = interpolate_rgb(ca, cb, t_mix)
+                frames.append((int(col[0] * bri), int(col[1] * bri), int(col[2] * bri)))
+            return frames
+
+        elif self.effect == EffectType.CUSTOM:
+            return self._compute_custom_frame(scaled_t, bri)
+
         return self.zone_colors
+
+    def _compute_custom_frame(self, st: float, bri: float) -> List[Tuple[int, int, int]]:
+        """Render a user-made effect from its pattern and colour list."""
+        defn = self.custom_effect or {}
+        colors = [tuple(int(v) for v in c) for c in (defn.get("colors") or [])][:8] or list(self.zone_colors)
+        if len(colors) == 1:
+            colors = colors * 2
+        pattern = defn.get("pattern", "cycle")
+        n = len(colors)
+
+        def along(pos: float) -> Tuple[int, int, int]:
+            """Colour at a position on the looped colour list (0..n)."""
+            pos %= n
+            i = int(pos)
+            return interpolate_rgb(colors[i], colors[(i + 1) % n], pos - i)
+
+        def scale(c, lvl):
+            return (int(c[0] * lvl * bri), int(c[1] * lvl * bri), int(c[2] * lvl * bri))
+
+        if pattern == "pulse":
+            beat = st * 0.5
+            lvl = 0.06 + 0.94 * ((math.sin(beat * 2 * math.pi - math.pi / 2) + 1.0) / 2.0) ** 1.5
+            c = colors[int(beat) % n]
+            return [scale(c, lvl)] * 4
+        if pattern == "wave":
+            return [scale(along(st * 0.8 - i * 0.45), 1.0) for i in range(4)]
+        if pattern == "chase":
+            lap = st * 1.5
+            head = lap % 4.0
+            c = colors[int(lap / 4.0) % n]
+            out = []
+            for i in range(4):
+                d = (head - i) % 4.0
+                lvl = max(0.04, math.exp(-d * 2.2)) if d < 3.5 else 0.04
+                out.append(scale(c, lvl))
+            return out
+        if pattern == "flash":
+            step = int(st * 3.0)
+            on = (st * 3.0) % 1.0 < 0.35
+            c = colors[step % n]
+            return [scale(c, 1.0 if on else 0.03)] * 4
+        if pattern == "twinkle":
+            now = time.perf_counter()
+            if now > self._next_star_tick:
+                self._next_star_tick = now + random.uniform(0.1, 0.3) / max(0.3, self.speed)
+                z = random.randint(0, 3)
+                self._star_targets[z] = random.choice([0.2, 0.9, 1.0])
+            out = []
+            for i in range(4):
+                self._star_intensities[i] += (self._star_targets[i] - self._star_intensities[i]) * 0.16
+                if self._star_targets[i] > 0.5 and self._star_intensities[i] > 0.8:
+                    self._star_targets[i] = 0.15
+                out.append(scale(colors[i % n], max(0.08, min(1.0, self._star_intensities[i]))))
+            return out
+        # "cycle" (default)
+        return [scale(along(st * 0.35 + i * 0.25), 1.0) for i in range(4)]
+

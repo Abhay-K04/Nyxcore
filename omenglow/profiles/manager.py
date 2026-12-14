@@ -231,7 +231,37 @@ LEGACY_DUPLICATES = [
 ]
 
 
+# Extra presets that show off the Library effects. They live on the Library tab;
+# the Studio tab keeps the original 20 so its grid still fits without scrolling.
+LIBRARY_PRESETS: List[Profile] = [
+    Profile("Coral Reef", "Ocean Tide", 0.9, 1.0,
+            [(0, 150, 255), (0, 230, 200), (255, 110, 90), (0, 90, 200)]),
+    Profile("Midnight Lagoon", "Ocean Tide", 0.6, 0.85,
+            [(0, 40, 140), (0, 120, 200), (20, 200, 220), (60, 0, 160)]),
+    Profile("Retro Lava", "Lava Lamp", 0.7, 1.0,
+            [(255, 60, 0), (255, 0, 120), (255, 170, 0), (190, 0, 255)]),
+    Profile("Night Patrol", "Police Lights", 1.0, 1.0,
+            [(255, 0, 20), (255, 0, 20), (0, 60, 255), (0, 60, 255)]),
+    Profile("Cozy Cabin", "Candlelight", 0.8, 0.9,
+            [(255, 140, 30), (255, 110, 20), (255, 160, 60), (255, 90, 10)]),
+    Profile("Pride Parade", "Rainbow Chase", 1.2, 1.0,
+            [(255, 0, 0), (255, 200, 0), (0, 200, 80), (80, 0, 255)]),
+    Profile("Halley's Comet", "Comet Trail", 1.3, 1.0,
+            [(180, 240, 255), (0, 160, 255), (120, 60, 255), (255, 255, 255)]),
+    Profile("Storm Chaser", "Thunderstorm", 1.0, 1.0,
+            [(40, 50, 110), (70, 60, 140), (30, 40, 90), (90, 80, 170)]),
+    Profile("Golden Hour", "Sunrise Drift", 0.8, 1.0,
+            [(255, 120, 40), (255, 180, 60), (255, 80, 90), (120, 60, 200)]),
+    Profile("Vegas Strip", "Neon Sign", 1.0, 1.0,
+            [(255, 0, 150), (0, 255, 220), (255, 230, 0), (140, 0, 255)]),
+    Profile("Yin & Yang", "Dual Tone", 0.8, 1.0,
+            [(255, 255, 255), (255, 255, 255), (80, 0, 255), (80, 0, 255)]),
+    Profile("Toxic Rave", "Dual Tone", 1.6, 1.0,
+            [(150, 255, 0), (150, 255, 0), (255, 0, 200), (255, 0, 200)]),
+]
+
 BUILTIN_PRESET_NAMES = {p.name for p in DEFAULT_PRESETS}
+LIBRARY_PRESET_NAMES = {p.name for p in LIBRARY_PRESETS}
 
 
 class ProfileManager:
@@ -259,7 +289,7 @@ class ProfileManager:
                     pass
 
         # 2. Write or update default presets
-        for preset in DEFAULT_PRESETS:
+        for preset in DEFAULT_PRESETS + LIBRARY_PRESETS:
             fp = os.path.join(self.profiles_dir, f"{preset.name}.json")
             if not os.path.exists(fp):
                 self.save_profile(preset)
@@ -288,7 +318,9 @@ class ProfileManager:
             if prof:
                 item = prof.to_dict()
                 # Built-in presets are re-created on every launch, so the UI only offers delete for custom ones.
-                item["builtin"] = prof.name in BUILTIN_PRESET_NAMES
+                item["builtin"] = prof.name in BUILTIN_PRESET_NAMES or prof.name in LIBRARY_PRESET_NAMES
+                # "studio": the original presets and your own; "library": extra presets shown only in the Library tab.
+                item["collection"] = "library" if prof.name in LIBRARY_PRESET_NAMES else "studio"
                 data_list.append(item)
         return data_list
 

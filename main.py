@@ -244,7 +244,7 @@ def run_web_studio(background: bool = False):
     except Exception:
         pass
 
-    from omenglow.web.server import start_server, stop_server, app_state, handover, engine, profiles_mgr, state_mgr
+    from omenglow.web.server import start_server, stop_server, app_state, handover, engine, profiles_mgr, state_mgr, apply_effect_by_name
     from omenglow.effects.engine import EffectType, parse_effect_type
     from omenglow.tray import OmenSystemTray
 
@@ -300,14 +300,14 @@ def run_web_studio(background: bool = False):
         prof = profiles_mgr.load_profile(preset_name)
         if prof:
             engine.set_all_colors(prof.zone_colors)
-            engine.set_effect(parse_effect_type(prof.effect))
+            apply_effect_by_name(prof.effect)
             engine.speed = prof.speed
             engine.brightness = prof.brightness
             handover.take_control()
             engine.resume()
             state_mgr.save_state({
                 "active_profile": preset_name,
-                "effect": engine.effect.value,
+                "effect": engine.effect_name,
                 "speed": engine.speed,
                 "brightness": engine.brightness,
                 "zone_colors": engine.zone_colors,

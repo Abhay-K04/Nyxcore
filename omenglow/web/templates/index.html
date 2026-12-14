@@ -44,6 +44,11 @@
             <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
             <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.1 0 1.7-.8 1.7-1.6 0-1.1-.9-1.4-.9-2.4 0-.9.7-1.5 1.6-1.5h2.1a4 4 0 0 0 4-4c0-4.2-3.8-7.5-8.5-7.5z"/><circle cx="7.8" cy="11" r="1.1" fill="currentColor"/><circle cx="10.5" cy="7.4" r="1.1" fill="currentColor"/><circle cx="15" cy="7.8" r="1.1" fill="currentColor"/></symbol>
             <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3.5 8.5 4.5-8.5 4.5L3.5 8z"/><path d="m3.5 12 8.5 4.5 8.5-4.5M3.5 16l8.5 4.5 8.5-4.5"/></symbol>
+            <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6.5 3.5h11a1 1 0 0 1 1 1v16l-6.5-4.2-6.5 4.2v-16a1 1 0 0 1 1-1z"/></symbol>
+            <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></symbol>
+            <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></symbol>
+            <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="12" height="12" rx="2.5"/><path d="M15.5 8.5v-2a3 3 0 0 0-3-3h-6a3 3 0 0 0-3 3v6a3 3 0 0 0 3 3h2"/></symbol>
+            <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.8v14.4a.8.8 0 0 0 1.2.7l11.3-7.2a.8.8 0 0 0 0-1.4L8.2 4.1A.8.8 0 0 0 7 4.8z"/></symbol>
             <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/><path d="M6.5 9.5h.01M10 9.5h.01M14 9.5h.01M17.5 9.5h.01M6.5 13h.01M17.5 13h.01M9 15.5h6"/></symbol>
         </defs>
     </svg>
@@ -57,6 +62,14 @@
                     <span class="brand-name">Omen<strong>FLUX</strong></span>
                     <span class="brand-sub">OMEN 16 RGB Studio</span>
                 </div>
+                <nav class="segmented view-tabs" role="tablist" aria-label="Views">
+                    <button id="tabStudio" type="button" class="segment active" role="tab" aria-selected="true" aria-controls="viewStudio" data-view="studio">
+                        <svg class="icon"><use href="#i-keyboard"/></svg><span>Studio</span>
+                    </button>
+                    <button id="tabLibrary" type="button" class="segment" role="tab" aria-selected="false" aria-controls="viewLibrary" data-view="library" tabindex="-1">
+                        <svg class="icon"><use href="#i-grid"/></svg><span>Library</span>
+                    </button>
+                </nav>
             </div>
 
             <div class="owner-control">
@@ -87,7 +100,7 @@
             </div>
         </header>
 
-        <main class="workspace">
+        <main class="workspace" id="viewStudio" role="tabpanel" aria-labelledby="tabStudio">
             <!-- Left: keyboard preview + effects -->
             <section class="col col-main">
                 <div class="card preview-card">
@@ -120,6 +133,9 @@
                         <span id="exclusiveEffectIndicator" class="badge badge-gold" hidden>
                             <svg class="icon"><use href="#i-bolt"/></svg>Apex Overdrive (exclusive)
                         </span>
+                        <button id="libraryEffectIndicator" type="button" class="badge badge-accent" hidden title="Running an effect from the Library. Click to open it.">
+                            <svg class="icon"><use href="#i-grid"/></svg><span id="libraryEffectName">Library effect</span>
+                        </button>
                     </div>
 
                     <div id="effectsDeck" class="effects-grid" role="radiogroup" aria-label="Lighting effect"></div>
@@ -209,7 +225,135 @@
                 </div>
             </aside>
         </main>
+
+        <!-- Library: every effect and profile, plus your own -->
+        <main class="library" id="viewLibrary" role="tabpanel" aria-labelledby="tabLibrary" hidden>
+            <section class="card lib-card" aria-labelledby="libEffectsTitle">
+                <div class="card-head">
+                    <h2 class="card-title" id="libEffectsTitle"><svg class="icon"><use href="#i-layers"/></svg>Effects <span id="libEffectsCount" class="count">0</span></h2>
+                    <button id="btnNewEffect" type="button" class="btn btn-primary btn-sm"><svg class="icon"><use href="#i-plus"/></svg>Create effect</button>
+                </div>
+                <div class="lib-toolbar">
+                    <div class="chip-row" id="libEffectFilters" role="group" aria-label="Filter effects"></div>
+                    <label class="search-field lib-search">
+                        <svg class="icon"><use href="#i-search"/></svg>
+                        <input id="libEffectSearch" type="search" placeholder="Search effects" aria-label="Search effects" spellcheck="false">
+                    </label>
+                </div>
+                <div class="lib-scroll">
+                    <ul id="libEffectsGrid" class="lib-grid" aria-label="Effects"></ul>
+                    <p id="libEffectsEmpty" class="empty" hidden>No effects match.</p>
+                </div>
+            </section>
+
+            <section class="card lib-card" aria-labelledby="libProfilesTitle">
+                <div class="card-head">
+                    <h2 class="card-title" id="libProfilesTitle"><svg class="icon"><use href="#i-bookmark"/></svg>Profiles <span id="libProfilesCount" class="count">0</span></h2>
+                    <button id="btnNewProfile" type="button" class="btn btn-primary btn-sm"><svg class="icon"><use href="#i-plus"/></svg>Create profile</button>
+                </div>
+                <div class="lib-toolbar">
+                    <div class="chip-row" id="libProfileFilters" role="group" aria-label="Filter profiles"></div>
+                    <label class="search-field lib-search">
+                        <svg class="icon"><use href="#i-search"/></svg>
+                        <input id="libProfileSearch" type="search" placeholder="Search profiles" aria-label="Search profiles" spellcheck="false">
+                    </label>
+                </div>
+                <div class="lib-scroll">
+                    <ul id="libProfilesGrid" class="lib-grid lib-grid-profiles" aria-label="Profiles"></ul>
+                    <p id="libProfilesEmpty" class="empty" hidden>No profiles match.</p>
+                </div>
+            </section>
+        </main>
     </div>
+
+    <!-- Create / edit a custom effect -->
+    <dialog id="dlgEffectEditor" class="dialog dialog-editor" aria-labelledby="dlgEffectTitle">
+        <form method="dialog" id="formEffectEditor" novalidate>
+            <div class="dialog-head">
+                <h3 id="dlgEffectTitle" class="dialog-title">Create effect</h3>
+                <button type="button" class="btn btn-icon btn-ghost" data-close aria-label="Close"><svg class="icon"><use href="#i-x"/></svg></button>
+            </div>
+            <p class="dialog-text">Pick a pattern and the colours it moves through.</p>
+
+            <label class="form-field">
+                <span class="field-label">Name</span>
+                <input id="effName" class="text-input" type="text" maxlength="32" placeholder="My effect" autocomplete="off" spellcheck="false">
+            </label>
+
+            <fieldset class="form-field">
+                <legend class="field-label">Pattern</legend>
+                <div id="effPatterns" class="pattern-grid"></div>
+            </fieldset>
+
+            <fieldset class="form-field">
+                <legend class="field-label">Colours <span class="muted">(2 to 6)</span></legend>
+                <div class="color-list" id="effColors"></div>
+            </fieldset>
+
+            <label class="slider-field form-field">
+                <span class="field-row"><span class="field-label">Speed</span><output id="effSpeedVal" class="field-value">1.0x</output></span>
+                <input id="effSpeed" type="range" min="0.2" max="3.0" step="0.1" value="1.0">
+            </label>
+
+            <p id="effError" class="field-error" hidden></p>
+            <div class="dialog-actions">
+                <button type="button" class="btn btn-ghost" data-close>Cancel</button>
+                <button type="button" class="btn btn-secondary" id="effSave">Save</button>
+                <button type="submit" class="btn btn-primary" id="effSaveApply"><svg class="icon"><use href="#i-play"/></svg>Save and apply</button>
+            </div>
+        </form>
+    </dialog>
+
+    <!-- Create / edit a profile -->
+    <dialog id="dlgProfileEditor" class="dialog dialog-editor" aria-labelledby="dlgProfileTitle">
+        <form method="dialog" id="formProfileEditor" novalidate>
+            <div class="dialog-head">
+                <h3 id="dlgProfileTitle" class="dialog-title">Create profile</h3>
+                <button type="button" class="btn btn-icon btn-ghost" data-close aria-label="Close"><svg class="icon"><use href="#i-x"/></svg></button>
+            </div>
+            <p class="dialog-text">A profile saves an effect, four zone colours, speed and brightness.</p>
+
+            <label class="form-field">
+                <span class="field-label">Name</span>
+                <input id="profName" class="text-input" type="text" maxlength="48" placeholder="My profile" autocomplete="off" spellcheck="false">
+            </label>
+
+            <label class="form-field">
+                <span class="field-label">Effect</span>
+                <select id="profEffect" class="text-input select-input"></select>
+            </label>
+
+            <fieldset class="form-field">
+                <legend class="field-label field-row">Zone colours
+                    <button type="button" class="btn btn-ghost btn-sm" id="profUseCurrent" title="Copy the colours, effect, speed and brightness running now">Use current lighting</button>
+                </legend>
+                <div class="zone-color-row" id="profZones">
+                    <label class="zone-color"><input type="color" data-zone="0" value="#ff0050"><span>WASD</span></label>
+                    <label class="zone-color"><input type="color" data-zone="1" value="#00c8ff"><span>Left</span></label>
+                    <label class="zone-color"><input type="color" data-zone="2" value="#8c00ff"><span>Middle</span></label>
+                    <label class="zone-color"><input type="color" data-zone="3" value="#00ffaa"><span>Right</span></label>
+                </div>
+            </fieldset>
+
+            <div class="form-two">
+                <label class="slider-field">
+                    <span class="field-row"><span class="field-label">Speed</span><output id="profSpeedVal" class="field-value">1.0x</output></span>
+                    <input id="profSpeed" type="range" min="0.2" max="3.0" step="0.1" value="1.0">
+                </label>
+                <label class="slider-field">
+                    <span class="field-row"><span class="field-label">Brightness</span><output id="profBrightVal" class="field-value">100%</output></span>
+                    <input id="profBright" type="range" min="0" max="1" step="0.01" value="1.0">
+                </label>
+            </div>
+
+            <p id="profError" class="field-error" hidden></p>
+            <div class="dialog-actions">
+                <button type="button" class="btn btn-ghost" data-close>Cancel</button>
+                <button type="button" class="btn btn-secondary" id="profSave">Save</button>
+                <button type="submit" class="btn btn-primary" id="profSaveApply"><svg class="icon"><use href="#i-play"/></svg>Save and apply</button>
+            </div>
+        </form>
+    </dialog>
 
     <!-- Save profile -->
     <dialog id="dlgSaveProfile" class="dialog" aria-labelledby="dlgSaveTitle">
@@ -272,5 +416,6 @@
     <script src="/static/js/keyboard.js"></script>
     <script src="/static/js/colorwheel.js"></script>
     <script src="/static/js/app.js"></script>
+    <script src="/static/js/library.js"></script>
 </body>
 </html>
