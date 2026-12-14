@@ -86,7 +86,40 @@ public sealed partial class MainWindow : Window
         Perf.Start(_ui);
         ConnectStream();
         _ = FetchStatus();
-        _ = LoadLibrary();
+        _ = StartupLoadAndWarmUp();
+    }
+
+    /// <summary>Load the Library, then lay out whichever tab is hidden once, invisibly, so the first
+    /// switch between Studio and Library doesn't stall on building templates and measuring cards.</summary>
+    private async Task StartupLoadAndWarmUp()
+    {
+        await LoadLibrary();
+        await Task.Delay(400);  // let the first frames of the visible tab render first
+        _ui.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, WarmUpHiddenView);
+    }
+
+    private bool _warmedUp;
+
+    private void WarmUpHiddenView()
+    {
+        if (_warmedUp) return;
+        _warmedUp = true;
+        try
+        {
+            bool library = _view == "library";
+            var hidden = library ? (FrameworkElement)StudioView : LibraryView;
+            if (hidden.Visibility == Visibility.Visible) return;
+            if (!library) RenderLibrary();
+            hidden.Opacity = 0;
+            hidden.IsHitTestVisible = false;
+            hidden.Visibility = Visibility.Visible;
+            hidden.UpdateLayout();
+            // Leave it hidden again unless the user switched tabs meanwhile (SetView owns Visibility then).
+            if (_view == (library ? "library" : "studio")) hidden.Visibility = Visibility.Collapsed;
+            hidden.Opacity = 1;
+            hidden.IsHitTestVisible = true;
+        }
+        catch (Exception e) { Log.Error("WarmUpHiddenView", e); }
     }
 
     // =================================================================== window

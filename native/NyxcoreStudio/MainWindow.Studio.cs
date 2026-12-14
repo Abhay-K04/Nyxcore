@@ -675,7 +675,9 @@ public sealed partial class MainWindow
         if (string.IsNullOrEmpty(_activeProfile)) return null;
         var p = _profilesData.FirstOrDefault(x => x.Str("name") == _activeProfile);
         if (p == null) return null;
-        return (p, p.Str("effect") != _effect);
+        // While a profile is loading, its effect and _effect can briefly disagree (the answer and
+        // the live stream land separately): don't flash the "effect changed" look in between.
+        return (p, !_profileLoading && p.Str("effect") != _effect);
     }
 
     private void ClearActiveProfile()
@@ -892,7 +894,11 @@ public sealed partial class MainWindow
                 if (await LoadProfileOnce(next)) Toast($"{next} loaded");
             }
         }
-        finally { _profileLoading = false; }
+        finally
+        {
+            _profileLoading = false;
+            RenderEditBar();
+        }
         return ok;
     }
 
@@ -903,6 +909,7 @@ public sealed partial class MainWindow
             var data = await _api.PostAsync("/api/profile/load", new JsonObject { ["name"] = name });
             if (data != null && data.Bool("success") && data["profile"] is JsonObject prof)
             {
+                _effect = prof.Str("effect");  // before the name, so no render sees the new name with the old effect
                 _activeProfile = name;
                 var studio = data.Strings("studio_profiles");
                 if (studio.Count > 0) _studioProfiles = studio;
