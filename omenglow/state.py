@@ -51,7 +51,8 @@ class StateManager:
                 [140, 0, 255]
             ],
             "owner": "OmenFLUX",
-            "autostart": False
+            "autostart": False,
+            "close_to_tray": True
         }
 
     def load_state(self) -> dict:

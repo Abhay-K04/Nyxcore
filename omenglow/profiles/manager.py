@@ -231,6 +231,9 @@ LEGACY_DUPLICATES = [
 ]
 
 
+BUILTIN_PRESET_NAMES = {p.name for p in DEFAULT_PRESETS}
+
+
 class ProfileManager:
     """Manages profile loading, saving, listing, and default presets."""
 
@@ -283,7 +286,10 @@ class ProfileManager:
         for name in self.list_profiles():
             prof = self.load_profile(name)
             if prof:
-                data_list.append(prof.to_dict())
+                item = prof.to_dict()
+                # Built-in presets are re-created on every launch, so the UI only offers delete for custom ones.
+                item["builtin"] = prof.name in BUILTIN_PRESET_NAMES
+                data_list.append(item)
         return data_list
 
     def load_profile(self, name: str) -> Optional[Profile]:

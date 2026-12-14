@@ -1,5 +1,7 @@
 /**
- * OmenGlow — Interactive Circular HSV Color Wheel & Chroma Harmonizer
+ * OmenFLUX — HSV colour wheel
+ * Crisp on high-DPI screens, works with mouse, touch and pen (pointer events),
+ * and with the keyboard: arrows turn the hue / change saturation, Shift for bigger steps.
  */
 
 class ColorWheel {
@@ -12,121 +14,165 @@ class ColorWheel {
         this.saturation = 1.0; // 0 - 1
         this.value = 1.0;      // 0 - 1
 
-        this.radius = this.canvas.width / 2;
         this.isDragging = false;
+        this._wheelCache = null;
+        this._wheelCacheKey = "";
 
         this.init();
     }
 
     init() {
-        this.drawWheel();
+        this.resize();
         this.setupEvents();
+        if (window.ResizeObserver) {
+            new ResizeObserver(() => this.resize()).observe(this.canvas);
+        }
+    }
+
+    /** Match the canvas backing store to its CSS size x devicePixelRatio. */
+    resize() {
+        const cssSize = Math.round(this.canvas.getBoundingClientRect().width) || this.canvas.width;
+        const dpr = window.devicePixelRatio || 1;
+        const px = Math.max(40, Math.round(cssSize * dpr));
+        if (this.canvas.width !== px || this.canvas.height !== px) {
+            this.canvas.width = px;
+            this.canvas.height = px;
+            this._wheelCacheKey = "";
+        }
+        this.drawWheel();
+    }
+
+    _renderWheelImage(size, value) {
+        const key = `${size}:${value.toFixed(3)}`;
+        if (this._wheelCacheKey === key && this._wheelCache) return this._wheelCache;
+
+        const image = this.ctx.createImageData(size, size);
+        const data = image.data;
+        const c = size / 2;
+        const radius = c - 1;
+        for (let y = 0; y < size; y++) {
+            for (let x = 0; x < size; x++) {
+                const dx = x + 0.5 - c;
+                const dy = y + 0.5 - c;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+                if (dist > radius + 1) continue;
+                let angle = Math.atan2(dy, dx) * (180 / Math.PI);
+                if (angle < 0) angle += 360;
+                const sat = Math.min(1, dist / radius);
+                const [r, g, b] = this.hsvToRgb(angle, sat, value);
+                const idx = (y * size + x) * 4;
+                data[idx] = r;
+                data[idx + 1] = g;
+                data[idx + 2] = b;
+                // Soft 1px anti-aliased edge
+                data[idx + 3] = dist <= radius ? 255 : Math.round(255 * (radius + 1 - dist));
+            }
+        }
+        this._wheelCache = image;
+        this._wheelCacheKey = key;
+        return image;
     }
 
     drawWheel() {
-        const { ctx, radius } = this;
-        const width = this.canvas.width;
-        const height = this.canvas.height;
-        const cx = width / 2;
-        const cy = height / 2;
+        const { ctx } = this;
+        const size = this.canvas.width;
+        const dpr = window.devicePixelRatio || 1;
+        const c = size / 2;
+        const radius = c - 1;
 
-        ctx.clearRect(0, 0, width, height);
+        ctx.clearRect(0, 0, size, size);
+        ctx.putImageData(this._renderWheelImage(size, this.value), 0, 0);
 
-        // Render circular HSV wheel
-        const image = ctx.createImageData(width, height);
-        const data = image.data;
-
-        for (let y = 0; y < height; y++) {
-            for (let x = 0; x < width; x++) {
-                const dx = x - cx;
-                const dy = y - cy;
-                const dist = Math.sqrt(dx * dx + dy * dy);
-
-                if (dist <= radius) {
-                    let angle = Math.atan2(dy, dx) * (180 / Math.PI);
-                    if (angle < 0) angle += 360;
-
-                    const sat = dist / radius;
-                    const [r, g, b] = this.hsvToRgb(angle, sat, this.value);
-
-                    const idx = (y * width + x) * 4;
-                    data[idx] = r;
-                    data[idx + 1] = g;
-                    data[idx + 2] = b;
-                    data[idx + 3] = 255;
-                }
-            }
-        }
-
-        ctx.putImageData(image, 0, 0);
-
-        // Draw selector handle
+        // Selector handle
         const selAngle = this.hue * (Math.PI / 180);
         const selDist = this.saturation * radius;
-        const hx = cx + Math.cos(selAngle) * selDist;
-        const hy = cy + Math.sin(selAngle) * selDist;
+        const hx = c + Math.cos(selAngle) * selDist;
+        const hy = c + Math.sin(selAngle) * selDist;
 
         ctx.beginPath();
-        ctx.arc(hx, hy, 7, 0, Math.PI * 2);
-        ctx.strokeStyle = "#FFFFFF";
-        ctx.lineWidth = 3;
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.arc(hx, hy, 5, 0, Math.PI * 2);
+        ctx.arc(hx, hy, 9 * dpr, 0, Math.PI * 2);
         ctx.fillStyle = this.getHex();
         ctx.fill();
+        ctx.lineWidth = 3 * dpr;
+        ctx.strokeStyle = "#FFFFFF";
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(hx, hy, 10.5 * dpr, 0, Math.PI * 2);
+        ctx.lineWidth = 1 * dpr;
+        ctx.strokeStyle = "rgba(0,0,0,0.45)";
+        ctx.stroke();
+
+        this.canvas.setAttribute(
+            "aria-valuetext",
+            `Hue ${Math.round(this.hue)} degrees, saturation ${Math.round(this.saturation * 100)} percent`
+        );
     }
 
-    setupEvents() {
-        const handleMove = (e) => {
-            if (!this.isDragging) return;
-            const rect = this.canvas.getBoundingClientRect();
-            const cx = rect.width / 2;
-            const cy = rect.height / 2;
-            const x = e.clientX - rect.left - cx;
-            const y = e.clientY - rect.top - cy;
-
-            let angle = Math.atan2(y, x) * (180 / Math.PI);
-            if (angle < 0) angle += 360;
-
-            const dist = Math.sqrt(x * x + y * y);
-            const radius = rect.width / 2;
-            const sat = Math.min(1.0, dist / radius);
-
-            this.hue = angle;
-            this.saturation = sat;
-            this.drawWheel();
-
-            if (this.onChange) {
-                const [r, g, b] = this.getRgb();
-                this.onChange(r, g, b);
-            }
-        };
-
-        this.canvas.addEventListener("mousedown", (e) => {
-            this.isDragging = true;
-            handleMove(e);
-        });
-
-        window.addEventListener("mousemove", handleMove);
-        window.addEventListener("mouseup", () => {
-            this.isDragging = false;
-        });
-    }
-
-    setValue(val) {
-        this.value = Math.max(0.0, Math.min(1.0, val));
-        this.drawWheel();
+    _emit() {
         if (this.onChange) {
             const [r, g, b] = this.getRgb();
             this.onChange(r, g, b);
         }
     }
 
+    setupEvents() {
+        const handleMove = (e) => {
+            const rect = this.canvas.getBoundingClientRect();
+            const radius = rect.width / 2;
+            const x = e.clientX - rect.left - radius;
+            const y = e.clientY - rect.top - radius;
+
+            let angle = Math.atan2(y, x) * (180 / Math.PI);
+            if (angle < 0) angle += 360;
+            const dist = Math.sqrt(x * x + y * y);
+
+            this.hue = angle;
+            this.saturation = Math.min(1.0, dist / radius);
+            this.drawWheel();
+            this._emit();
+        };
+
+        this.canvas.addEventListener("pointerdown", (e) => {
+            this.isDragging = true;
+            this.canvas.setPointerCapture(e.pointerId);
+            handleMove(e);
+        });
+        this.canvas.addEventListener("pointermove", (e) => {
+            if (this.isDragging) handleMove(e);
+        });
+        const stop = () => { this.isDragging = false; };
+        this.canvas.addEventListener("pointerup", stop);
+        this.canvas.addEventListener("pointercancel", stop);
+
+        this.canvas.addEventListener("keydown", (e) => {
+            const big = e.shiftKey;
+            let handled = true;
+            switch (e.key) {
+                case "ArrowLeft": this.hue = (this.hue + 360 - (big ? 15 : 3)) % 360; break;
+                case "ArrowRight": this.hue = (this.hue + (big ? 15 : 3)) % 360; break;
+                case "ArrowUp": this.saturation = Math.min(1, this.saturation + (big ? 0.1 : 0.02)); break;
+                case "ArrowDown": this.saturation = Math.max(0, this.saturation - (big ? 0.1 : 0.02)); break;
+                default: handled = false;
+            }
+            if (handled) {
+                e.preventDefault();
+                e.stopPropagation();
+                this.drawWheel();
+                this._emit();
+            }
+        });
+    }
+
+    setValue(val) {
+        this.value = Math.max(0.0, Math.min(1.0, val));
+        this.drawWheel();
+        this._emit();
+    }
+
     setColorRgb(r, g, b) {
         const [h, s, v] = this.rgbToHsv(r, g, b);
-        this.hue = h;
+        // Keep the current hue for greys so the handle doesn't jump to red.
+        if (s > 0.001) this.hue = h;
         this.saturation = s;
         this.value = v;
         this.drawWheel();

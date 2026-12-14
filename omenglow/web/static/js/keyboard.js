@@ -160,16 +160,13 @@ class OmenKeyboardWidget {
         // Keyboard Chassis Wrapper
         const chassis = document.createElement("div");
         chassis.className = "keyboard-chassis";
+        // Visual preview: the zone buttons above it are the accessible way to pick zones.
+        chassis.setAttribute("aria-hidden", "true");
 
         // Ambient Underglow Surface Glow Behind Chassis
         this.underglowLayer = document.createElement("div");
         this.underglowLayer.className = "chassis-underglow";
         chassis.appendChild(this.underglowLayer);
-
-        // HP OMEN Top Deck Speaker Grille Mesh
-        const speakerGrille = document.createElement("div");
-        speakerGrille.className = "chassis-speaker-grille";
-        chassis.appendChild(speakerGrille);
 
         // Keycap Matrix
         const matrix = document.createElement("div");
@@ -261,30 +258,6 @@ class OmenKeyboardWidget {
         });
 
         chassis.appendChild(matrix);
-
-        // HP OMEN Bottom Palmrest Deck (Bang & Olufsen, Touchpad & Badges)
-        const palmrest = document.createElement("div");
-        palmrest.className = "chassis-palmrest";
-        palmrest.innerHTML = `
-            <div class="palmrest-brand">BANG &amp; OLUFSEN</div>
-            <div class="palmrest-touchpad"></div>
-            <div class="palmrest-badges">
-                <div class="badge-tag badge-ryzen">
-                    <span class="badge-ryzen-text">AMD</span>
-                    <span class="badge-ryzen-sub">RYZEN</span>
-                    <span class="badge-ryzen-series">7000 SERIES 7</span>
-                </div>
-                <div class="badge-tag badge-rtx">
-                    <span class="badge-nvidia-text">NVIDIA</span>
-                    <span class="badge-rtx-text">GEFORCE RTX</span>
-                </div>
-                <div class="badge-tag badge-hz">
-                    <span class="badge-hz-val">165Hz</span>
-                    <span class="badge-hz-sub">REFRESH RATE</span>
-                </div>
-            </div>
-        `;
-        chassis.appendChild(palmrest);
 
         this.container.appendChild(chassis);
 

@@ -84,7 +84,7 @@ No Python installation required.
 **Prerequisites**:
 - Windows 10 or 11 (64-bit)
 - Python 3.10+ (tested on Python 3.11)
-- Modern browser (Google Chrome or Microsoft Edge installed, standard on Windows)
+- Microsoft Edge WebView2 Runtime (built into Windows 10 and 11)
 
 ```powershell
 # 1. Clone the repository
@@ -147,13 +147,14 @@ Exclusive to the **Apex Vanguard** profile, **Apex Overdrive** is an interactive
 
 ## Roadmap: Moving from Chromium to Native Windows App
 
-### Current Implementation (Chromium App Mode)
-Currently, OmenFLUX runs a local Flask backend server (`127.0.0.1:54321`) and renders its front-end by launching Microsoft Edge or Google Chrome in application mode (`--app=http://...` with `--window-size`). 
+### Current Implementation (Native WebView2 Window)
+OmenFLUX runs a local Flask backend (`127.0.0.1:54321`) and shows the Studio in its **own native window** hosted by the Evergreen **Microsoft Edge WebView2** runtime (through `pywebview`). No browser window is launched.
 
-While this provides hardware-accelerated CSS underglow effects, 60 FPS canvas animations, and zero address bar/tabs:
-- It spawns a browser helper process (~60–80 MB RAM for Chromium renderers).
-- It depends on Edge/Chrome being present on the machine.
-- Window management (frameless borders, title bar snapping) relies on browser window flags.
+- **Close to tray**: closing the window keeps lighting running from the tray icon. Change this in **Settings → When I close the window**.
+- **Single instance**: launching OmenFLUX again (or *Open Studio* in the tray) brings the existing window back instead of starting a second copy.
+- **`--background`** starts with the window hidden; the tray's *Open Studio* shows it.
+- Dark title bar that matches the app on Windows 10/11.
+- If `pywebview` or the WebView2 runtime is missing, OmenFLUX falls back to the previous Edge/Chrome `--app` window (errors are logged to `%APPDATA%\OmenFLUX\native_window_error.log`), and then to the legacy CustomTkinter UI.
 
 ### Planned Transition to a Pure Native Windows App
 
@@ -161,7 +162,7 @@ To make OmenFLUX a 100% native Windows desktop application, the following archit
 
 | Approach | Technology Stack | Benefits | Status |
 |:---|:---|:---|:---:|
-| **Option A (Short-Term)** | **Native WebView2 Wrapper** (`pywebview` / C# WinUI 3) | Uses Windows' built-in Evergreen WebView2 runtime. Eliminates external browser window launches, adds native Windows 11 **Mica / Acrylic** blur, and native window drag/snap. | In Planning |
+| **Option A (Short-Term)** | **Native WebView2 Wrapper** (`pywebview`) | Uses Windows' built-in Evergreen WebView2 runtime. Eliminates external browser window launches; native window, snap layouts and tray behaviour. | Done |
 | **Option B (Long-Term)** | **Tauri v2 (Rust Backend + Native Webview)** | Replaces Python + Flask with a compiled Rust binary communicating directly with Win32 Shared Memory. Drops executable size to ~4 MB and RAM usage to under 10 MB with instantaneous cold start. | Researching |
 | **Option C (Full Native)** | **C++ / WinUI 3 / DirectX 12** | Complete pure-native rewrite with Direct2D/DirectX keycap rendering and zero web runtime dependencies. | Under Consideration |
 
@@ -190,7 +191,7 @@ py main.py --profile "OMEN Crimson"
 py main.py --take-control
 py main.py --release
 
-# Silent background execution (System Tray only)
+# Silent background execution (tray only, Studio window starts hidden)
 py main.py --background
 ```
 
@@ -201,7 +202,7 @@ py main.py --background
 To compile the standalone `.exe` using PyInstaller:
 
 ```powershell
-py -3.11 -m pip install pyinstaller
+py -3.11 -m pip install -r requirements.txt
 py -3.11 -m PyInstaller --noconfirm OmenFLUX.spec
 ```
 
@@ -231,13 +232,14 @@ OmenFLUX/
     │   └── wmi_bios.py         # Fallback WMI ACPI BIOS communication
     ├── profiles/
     │   └── manager.py          # Profile JSON persistence and preset manager
+    ├── native_window.py        # Native WebView2 Studio window (pywebview), tray/close behaviour
     ├── ui/                     # Fallback desktop GUI components
     └── web/                    # Modern Studio Web UI
         ├── server.py           # Flask REST API and live state broadcaster
         ├── templates/
         │   └── index.html      # Desktop studio interface
         └── static/
-            ├── css/            # Cyber-stealth dark styling
+            ├── css/            # Studio theme (dark, system fonts)
             └── js/             # Frontend logic, keyboard model, and color wheel
 ```
 
