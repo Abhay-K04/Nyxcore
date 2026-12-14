@@ -578,17 +578,13 @@ public sealed partial class MainWindow
         foreach (var kv in p.ToList()) _pendingEffectParams[kv.Key] = kv.Value?.DeepClone();
         if (_effectQueued) return;
         _effectQueued = true;
-        var t = _ui.CreateTimer();
-        t.Interval = TimeSpan.FromMilliseconds(60);
-        t.IsRepeating = false;
-        t.Tick += async (_, _) =>
+        RunLater(60, async () =>
         {
             _effectQueued = false;
             var send = _pendingEffectParams;
             _pendingEffectParams = null;
             if (send != null) await PostEffectUpdate(send);
-        };
-        t.Start();
+        });
     }
 
     private async Task PostEffectUpdate(JsonObject p)

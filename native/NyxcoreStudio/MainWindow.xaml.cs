@@ -550,15 +550,30 @@ public sealed partial class MainWindow : Window
         };
         ToastRegion.Children.Add(border);
         Animate(border, 1, 0);
-        var timer = _ui.CreateTimer();
-        timer.Interval = TimeSpan.FromMilliseconds(2600);
-        timer.IsRepeating = false;
-        timer.Tick += async (_, _) =>
+        RunLater(2600, async () =>
         {
             Animate(border, 0, 6);
             await Task.Delay(250);
             ToastRegion.Children.Remove(border);
+        });
+    }
+
+    // One-shot timers are held here until they fire: a DispatcherQueueTimer nothing references
+    // can be garbage collected before it ticks (toasts then stayed on screen for good).
+    private readonly HashSet<DispatcherQueueTimer> _pendingTimers = new();
+
+    private void RunLater(int ms, Action action)
+    {
+        var timer = _ui.CreateTimer();
+        timer.Interval = TimeSpan.FromMilliseconds(ms);
+        timer.IsRepeating = false;
+        timer.Tick += (t, _) =>
+        {
+            t.Stop();
+            _pendingTimers.Remove(t);
+            action();
         };
+        _pendingTimers.Add(timer);
         timer.Start();
     }
 
