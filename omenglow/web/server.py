@@ -28,8 +28,8 @@ from flask import Flask, Response, jsonify, render_template, request, send_from_
 
 from ..hardware.shared_memory import SharedMemoryLighting
 from ..hardware.handover import OlsHandoverManager, ControlOwner
-from ..effects.engine import (AnimationEngine, CUSTOM_PATTERNS, EFFECT_INFO, EXCLUSIVE_EFFECTS, EXCLUSIVE_EFFECT_NAMES, OWN_COLOR_EFFECTS,
-                              STUDIO_EFFECTS,
+from ..effects.engine import (AnimationEngine, CUSTOM_PATTERNS, EFFECT_INFO, EVENT_DRIVEN_EFFECTS, EXCLUSIVE_EFFECTS,
+                              EXCLUSIVE_EFFECT_NAMES, OWN_COLOR_EFFECTS, STUDIO_EFFECTS,
                               EffectType, parse_effect_type)
 from ..effects.custom import CustomEffectError, CustomEffectManager
 from ..profiles.manager import BUILTIN_PRESET_NAMES, DEFAULT_PRESETS, LIBRARY_PRESET_NAMES, Profile, ProfileManager
@@ -546,6 +546,8 @@ def _library_payload() -> dict:
         "categories": ["Signature", "Calm", "Flow", "Energetic", "Nature", "Reactive"],
         "exclusive_effects": sorted(EXCLUSIVE_EFFECT_NAMES),
         "exclusive_owners": EXCLUSIVE_OWNERS,
+        # Dark until a key is pressed: Surprise me skips these.
+        "event_driven_effects": sorted(e.value for e in EVENT_DRIVEN_EFFECTS),
     }
 
 

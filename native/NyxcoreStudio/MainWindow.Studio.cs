@@ -375,14 +375,49 @@ public sealed partial class MainWindow
     private async Task RandomizeFull()
     {
         if (EffectChangeLocked("")) return;
-        var palette = GenerateHarmonicPalette();
-        var blocked = new HashSet<string>(new[] { "Static", "Stealth", "Off" }.Concat(_exclusiveEffects));
-        var pool = _effectsList.Count > 0
-            ? _effectsList.Where(e => !blocked.Contains(e)).ToList()
-            : new List<string> { "Breathing", "Color Wave", "Spectrum Cycle", "Prismatic Aurora", "Plasma Pulse", "Cyber Glitch", "Cosmic Starlight", "Solar Flare", "Binary Cascade" };
-        if (pool.Count == 0) return;
+        // Pick from the whole Library: load it first if the Library view hasn't been opened yet.
+        if (!_libLoaded) await LoadLibrary();
+
+        // About 1 in 3: load a whole profile. Exclusive ones are skipped: they lock effects, so the next press would be refused.
+        var profiles = _profilesData.Where(p => p.Str("name").Length > 0 && p.Str("name") != _activeProfile
+            && !p.Bool("exclusive") && !_exclusiveEffects.Contains(p.Str("effect"))).ToList();
+        if (profiles.Count > 0 && _rng.Next(3) == 0)
+        {
+            var name = profiles[_rng.Next(profiles.Count)].Str("name");
+            await LoadProfile(name);
+            if (_activeProfile == name)
+            {
+                Toast($"Surprise: {name}");
+                return;
+            }
+        }
+
+        // Otherwise a random effect from the whole list, minus still, dark-until-a-key and exclusive effects.
+        var blocked = new HashSet<string>(new[] { "Static", "Stealth", "Off" }.Concat(_exclusiveEffects).Concat(_eventDrivenEffects));
+        var pool = AllEffectNames().Where(e => !blocked.Contains(e)).Distinct().ToList();
+        if (pool.Count == 0)
+            pool = new List<string> { "Breathing", "Color Wave", "Spectrum Cycle", "Prismatic Aurora", "Plasma Pulse", "Cyber Glitch", "Cosmic Starlight", "Solar Flare", "Binary Cascade" };
+        if (pool.Count > 1) pool = pool.Where(e => e != _effect).ToList();
         var chosen = pool[_rng.Next(pool.Count)];
         double speed = Math.Round(0.8 + _rng.NextDouble() * 1.5, 1);
+
+        // Colours: a generated harmony, one of the Chroma palette chips, or a random profile's colours.
+        var palette = GenerateHarmonicPalette();
+        var source = "Random harmony";
+        var colorProfiles = _profilesData.Where(p => p.Colors("zone_colors").Count == 4).ToList();
+        int roll = _rng.Next(3);
+        if (roll == 1 && Palettes.Length > 0)
+        {
+            var (pname, colors) = Palettes[_rng.Next(Palettes.Length)];
+            palette = colors.Select(c => (int[])c.Clone()).ToList();
+            source = $"{pname} palette";
+        }
+        else if (roll == 2 && colorProfiles.Count > 0)
+        {
+            var p = colorProfiles[_rng.Next(colorProfiles.Count)];
+            palette = p.Colors("zone_colors");
+            source = $"{p.Str("name")} colours";
+        }
 
         await ApplyPalette(palette);
         _effect = chosen;
@@ -390,7 +425,7 @@ public sealed partial class MainWindow
         SetSpeedUi(speed);
         MarkActiveEffect(chosen);
         ClearActiveProfile();
-        Toast($"{chosen} at {speed:0.0}x");
+        Toast($"{chosen} · {source} · {speed:0.0}x");
         await PostEffectUpdate(new JsonObject { ["effect"] = chosen, ["speed"] = speed });
     }
 

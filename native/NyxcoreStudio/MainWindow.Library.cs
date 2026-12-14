@@ -119,6 +119,7 @@ public sealed partial class MainWindow
         if (data.Has("exclusive_effects")) _exclusiveEffects = data.Strings("exclusive_effects").Concat(new[] { "Vanguard Protocol" }).ToList();
         var owners = data.Map("exclusive_owners");
         if (owners.Count > 0) _exclusiveOwners = owners;
+        if (data.Has("event_driven_effects")) _eventDrivenEffects = data.Strings("event_driven_effects");
         _libLoaded = true;
         _deckSignature = "";  // custom-effect icons may have changed
         RenderLibrary();

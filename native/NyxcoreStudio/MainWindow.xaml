@@ -251,7 +251,7 @@
                                 <Button x:Name="BtnRandomColors" Style="{StaticResource NxSecondary}" HorizontalAlignment="Stretch"
                                         ToolTipService.ToolTip="Random harmonious colours on all 4 zones" />
                                 <Button x:Name="BtnSurprise" Grid.Column="1" Style="{StaticResource NxAccentButton}" HorizontalAlignment="Stretch"
-                                        ToolTipService.ToolTip="Random colours plus a random animated effect and speed" />
+                                        ToolTipService.ToolTip="Picks from the whole Library: a random profile, or a random effect with colours from a harmony, a palette or a profile, at a random speed" />
                             </Grid>
                         </StackPanel>
                     </Border>

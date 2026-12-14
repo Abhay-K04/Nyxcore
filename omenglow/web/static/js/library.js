@@ -138,6 +138,7 @@ function applyLibraryPayload(data) {
     if (data.patterns) lib.patterns = data.patterns;
     if (Array.isArray(data.exclusive_effects)) EXCLUSIVE_EFFECTS = data.exclusive_effects.concat(["Vanguard Protocol"]);
     if (data.exclusive_owners) EXCLUSIVE_OWNERS = data.exclusive_owners;
+    if (Array.isArray(data.event_driven_effects)) EVENT_DRIVEN_EFFECTS = data.event_driven_effects;
     lib.loaded = true;
     renderLibrary();
     // Studio lists (recent effects/profiles) may have changed, and its search may be waiting for the Library.

@@ -30,6 +30,8 @@ let closeToTray = true;
 
 // Signature effects that belong to one profile each; the server sends the current list.
 let EXCLUSIVE_EFFECTS = ["Apex Overdrive", "Vanguard Protocol", "Eclipse Protocol", "Rift Engine", "Dragonfire", "Target Lock"];
+// Effects that stay dark until a key is pressed (Surprise me skips them); the Library payload sends the current list.
+let EVENT_DRIVEN_EFFECTS = ["Echo Chamber", "Reactive Ripple", "Shockwave"];
 // Exclusive effect -> its profile. While one runs, the effect is locked until another profile loads.
 let EXCLUSIVE_OWNERS = {
     "Apex Overdrive": "Apex Vanguard", "Eclipse Protocol": "Phantom Eclipse", "Rift Engine": "Dimension Rift",
@@ -874,14 +876,48 @@ function randomizePalette() {
 async function randomizeFull() {
     if (effectChangeLocked("")) return;
     spin($("btnRandomizeFull"), 800);
+    // Pick from the whole Library: load it first if the Library view hasn't been opened yet.
+    if (typeof lib !== "undefined" && !lib.loaded) await loadLibrary();
+    const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
-    const palette = generateHarmonicPalette();
-    const dynamicEffects = (cachedEffectsList.length > 0)
-        ? cachedEffectsList.filter(e => !["Static", "Stealth", "Off", ...EXCLUSIVE_EFFECTS].includes(e))
-        : ["Breathing", "Color Wave", "Spectrum Cycle", "Prismatic Aurora", "Plasma Pulse", "Cyber Glitch", "Cosmic Starlight", "Solar Flare", "Binary Cascade"];
+    // About 1 in 3: load a whole profile. Exclusive ones are skipped: they lock effects, so the next press would be refused.
+    const profiles = (cachedProfilesData || []).filter(p => p && p.name && p.name !== activeProfileName &&
+        !p.exclusive && !EXCLUSIVE_EFFECTS.includes(p.effect));
+    if (profiles.length > 0 && Math.random() < 1 / 3) {
+        const p = pick(profiles);
+        await loadProfile(p.name);
+        if (activeProfileName === p.name) {
+            renderProfilesList(cachedProfilesData);
+            toast(`Surprise: ${p.name}`);
+            return;
+        }
+    }
 
-    const chosenEffect = dynamicEffects[Math.floor(Math.random() * dynamicEffects.length)];
+    // Otherwise a random effect from the whole list, minus still, dark-until-a-key and exclusive effects.
+    const skip = new Set(["Static", "Stealth", "Off", ...EXCLUSIVE_EFFECTS, ...EVENT_DRIVEN_EFFECTS]);
+    let dynamicEffects = allEffectNames().filter(e => !skip.has(e));
+    if (dynamicEffects.length === 0) {
+        dynamicEffects = ["Breathing", "Color Wave", "Spectrum Cycle", "Prismatic Aurora", "Plasma Pulse", "Cyber Glitch", "Cosmic Starlight", "Solar Flare", "Binary Cascade"];
+    }
+    if (dynamicEffects.length > 1) dynamicEffects = dynamicEffects.filter(e => e !== currentEffect);
+    const chosenEffect = pick(dynamicEffects);
     const randomSpeed = parseFloat((0.8 + Math.random() * 1.5).toFixed(1)); // 0.8x to 2.3x
+
+    // Colours: a generated harmony, one of the Chroma palette chips, or a random profile's colours.
+    let palette = generateHarmonicPalette();
+    let colorSource = "Random harmony";
+    const chips = Array.from(document.querySelectorAll(".palette-chip"));
+    const colorProfiles = (cachedProfilesData || []).filter(p => Array.isArray(p.zone_colors) && p.zone_colors.length === 4);
+    const roll = Math.floor(Math.random() * 3);
+    if (roll === 1 && chips.length > 0) {
+        const chip = pick(chips);
+        palette = JSON.parse(chip.dataset.palette);
+        colorSource = `${chip.dataset.name} palette`;
+    } else if (roll === 2 && colorProfiles.length > 0) {
+        const p = pick(colorProfiles);
+        palette = p.zone_colors.map(c => c.slice(0, 3));
+        colorSource = `${p.name} colours`;
+    }
 
     await applyHarmoniousPalette(palette);
 
@@ -894,7 +930,7 @@ async function randomizeFull() {
 
     markActiveEffect(chosenEffect, true);
     clearActiveProfile();
-    toast(`${chosenEffect} at ${randomSpeed.toFixed(1)}x`);
+    toast(`${chosenEffect} · ${colorSource} · ${randomSpeed.toFixed(1)}x`);
 
     await postEffectUpdate({ effect: chosenEffect, speed: randomSpeed });
 }
