@@ -40,7 +40,7 @@ public sealed partial class MainWindow
         EffectsTitle.Children.Add(Icons.Make("layers", 17, Ui.Res("NxText3")));
         EffectsTitle.Children.Add(new TextBlock { Text = "Effects", Style = (Style)Application.Current.Resources["NxTitle"] });
         ColorTitle.Children.Add(Icons.Make("palette", 17, Ui.Res("NxText3")));
-        ColorTitle.Children.Add(new TextBlock { Text = "Color", Style = (Style)Application.Current.Resources["NxTitle"] });
+        ColorTitle.Children.Add(new TextBlock { Text = "Chroma", Style = (Style)Application.Current.Resources["NxTitle"] });
 
         ExclusiveBadgeContent.Children.Add(Icons.Make("bolt", 13, Ui.Res("NxGold")));
         ExclusiveBadgeContent.Children.Add(new TextBlock { Text = "", FontSize = 11.5, FontWeight = FontWeights.Bold, Foreground = Ui.Res("NxGold"), VerticalAlignment = VerticalAlignment.Center });
