@@ -121,6 +121,7 @@ public sealed class ColorWheel : UserControl
 
     private void Redraw()
     {
+        using var perfScope = Nyxcore.Studio.Services.Perf.Measure("WheelRedraw");
         double size = Math.Min(ActualWidth, ActualHeight);
         if (size <= 0) return;
         double scale = XamlRoot?.RasterizationScale ?? 1.0;
@@ -129,8 +130,20 @@ public sealed class ColorWheel : UserControl
         if (key != _bitmapKey)
         {
             _bitmapKey = key;
-            _bitmap = Render(px, Value);
-            _image.Source = _bitmap;
+            if (_bitmap == null || _bitmap.PixelWidth != px)
+            {
+                _bitmap = new WriteableBitmap(px, px);
+                _base = RenderBase(px);
+                _pixels = new byte[_base.Length];
+                _image.Source = _bitmap;
+            }
+            Shade(_base!, _pixels!, Value);
+            using (var stream = _bitmap.PixelBuffer.AsStream())
+            {
+                stream.Position = 0;
+                stream.Write(_pixels!, 0, _pixels!.Length);
+            }
+            _bitmap.Invalidate();
         }
         _edge.Width = _edge.Height = size;
 
@@ -145,10 +158,12 @@ public sealed class ColorWheel : UserControl
         Canvas.SetTop(_handleRing, hy - 10.5);
     }
 
-    private static WriteableBitmap Render(int size, double value)
+    private byte[]? _base, _pixels;
+
+    /// <summary>The wheel at full value (BGRA, premultiplied). Computed once per size: the Shade slider only scales it.</summary>
+    private static byte[] RenderBase(int size)
     {
-        var bmp = new WriteableBitmap(size, size);
-        var data = new byte[size * size * 4];  // BGRA, premultiplied
+        var data = new byte[size * size * 4];
         double c = size / 2.0, radius = c - 1;
         for (int y = 0; y < size; y++)
         {
@@ -159,7 +174,7 @@ public sealed class ColorWheel : UserControl
                 if (dist > radius + 1) continue;
                 double angle = Math.Atan2(dy, dx) * 180 / Math.PI;
                 if (angle < 0) angle += 360;
-                var rgb = Ui.HsvToRgb(angle, Math.Min(1, dist / radius), value);
+                var rgb = Ui.HsvToRgb(angle, Math.Min(1, dist / radius), 1);
                 double alpha = dist <= radius ? 1 : radius + 1 - dist;
                 int i = (y * size + x) * 4;
                 data[i] = (byte)Math.Round(rgb[2] * alpha);
@@ -168,11 +183,19 @@ public sealed class ColorWheel : UserControl
                 data[i + 3] = (byte)Math.Round(255 * alpha);
             }
         }
-        using (var stream = bmp.PixelBuffer.AsStream())
+        return data;
+    }
+
+    /// <summary>HSV value scales R, G and B linearly, so a shaded wheel is the full wheel times value.</summary>
+    private static void Shade(byte[] src, byte[] dst, double value)
+    {
+        int v = (int)Math.Round(Math.Clamp(value, 0, 1) * 65536);
+        for (int i = 0; i < src.Length; i += 4)
         {
-            stream.Write(data, 0, data.Length);
+            dst[i] = (byte)((src[i] * v + 32768) >> 16);
+            dst[i + 1] = (byte)((src[i + 1] * v + 32768) >> 16);
+            dst[i + 2] = (byte)((src[i + 2] * v + 32768) >> 16);
+            dst[i + 3] = src[i + 3];
         }
-        bmp.Invalidate();
-        return bmp;
     }
 }

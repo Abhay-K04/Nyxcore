@@ -82,9 +82,11 @@ public sealed class KeyboardView : UserControl
     private const double Gap = 3.5;
 
     // One brush of each kind per zone, shared by all its keys: a colour change is 12 brush updates.
-    private readonly SolidColorBrush[] _zone = new SolidColorBrush[4];
-    private readonly SolidColorBrush[] _zoneGlow = new SolidColorBrush[4];
-    private readonly SolidColorBrush[] _zoneUnder = new SolidColorBrush[4];
+    // They are composition brushes: changing a XAML SolidColorBrush redraws every key that uses it
+    // (about 270 rounded borders, 60 times a second, a whole CPU core); these only update the GPU colour.
+    private readonly LiveColorBrush[] _zone = new LiveColorBrush[4];
+    private readonly LiveColorBrush[] _zoneGlow = new LiveColorBrush[4];
+    private readonly LiveColorBrush[] _zoneUnder = new LiveColorBrush[4];
     private readonly GradientStop[][] _underglowStops = new GradientStop[4][];
 
     private readonly Dictionary<string, KeyCap> _keys = new();
@@ -103,6 +105,8 @@ public sealed class KeyboardView : UserControl
     private DateTime _lastUpdate = DateTime.MinValue;
     private double _interval;
     private bool _ticking;
+    private DateTime _lastApply;
+    private const double MinStepMs = 30;
 
     private HashSet<int> _selected = new() { 0, 1, 2, 3 };
     private double _keyHeight = 34, _fnHeight = 22;
@@ -113,9 +117,9 @@ public sealed class KeyboardView : UserControl
     {
         for (int z = 0; z < 4; z++)
         {
-            _zone[z] = new SolidColorBrush();
-            _zoneGlow[z] = new SolidColorBrush();
-            _zoneUnder[z] = new SolidColorBrush();
+            _zone[z] = new LiveColorBrush();
+            _zoneGlow[z] = new LiveColorBrush();
+            _zoneUnder[z] = new LiveColorBrush();
             _from[z] = (double[])_shown[z].Clone();
             _target[z] = (double[])_shown[z].Clone();
         }
@@ -288,7 +292,13 @@ public sealed class KeyboardView : UserControl
 
     private void OnRendering(object? sender, object e)
     {
+        using var perfScope = Perf.Measure("KeyboardTween");
         double p = _tweenMs > 0 ? Math.Min(1, (DateTime.UtcNow - _tweenStart).TotalMilliseconds / _tweenMs) : 1;
+        // Every redraw of the keyboard costs the compositor several ms of CPU: glide at about 30 steps
+        // a second (the last step always lands) instead of every display frame.
+        var now = DateTime.UtcNow;
+        if (p < 1 && (now - _lastApply).TotalMilliseconds < MinStepMs) return;
+        _lastApply = now;
         double t = p * p * (3 - 2 * p);  // smoothstep
         for (int z = 0; z < 4; z++)
             for (int k = 0; k < 3; k++)
