@@ -109,6 +109,9 @@ public static class Ui
         var sp = new StackPanel { Orientation = Orientation.Horizontal, Spacing = gap, VerticalAlignment = VerticalAlignment.Center };
         sp.Children.Add(Icons.Bind(icon, iconSize, owner));
         if (label != null) sp.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center });
+        // Screen readers (and UI automation) name a button by its text; with an icon in front it would have none.
+        if (label != null && string.IsNullOrEmpty(Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(owner)))
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(owner, label);
         return sp;
     }
 
