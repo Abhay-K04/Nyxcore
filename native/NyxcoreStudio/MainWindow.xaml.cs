@@ -523,6 +523,8 @@ public sealed partial class MainWindow : Window
 
     private void SetView(string view)
     {
+        using var perfScope = Perf.Measure("SetView:" + view);
+        Perf.MeasureUntilIdle(_ui, "SetViewIdle:" + view);
         _view = view;
         bool library = view == "library";
         StudioView.Visibility = library ? Visibility.Collapsed : Visibility.Visible;

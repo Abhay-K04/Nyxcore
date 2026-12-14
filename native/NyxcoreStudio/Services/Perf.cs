@@ -39,6 +39,27 @@ internal static class Perf
         if (Enabled) _streamMsgs++;
     }
 
+    /// <summary>Count an event (listed as a scope with no time).</summary>
+    public static void Count(string name)
+    {
+        if (!Enabled) return;
+        Scopes.TryGetValue(name, out var s);
+        Scopes[name] = (s.Count + 1, s.Ms, s.Max);
+    }
+
+    /// <summary>Time from now until the UI thread is idle again (a Low-priority callback runs).</summary>
+    public static void MeasureUntilIdle(DispatcherQueue ui, string name)
+    {
+        if (!Enabled) return;
+        double start = Clock.Elapsed.TotalMilliseconds;
+        ui.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        {
+            double ms = Clock.Elapsed.TotalMilliseconds - start;
+            Scopes.TryGetValue(name, out var s);
+            Scopes[name] = (s.Count + 1, s.Ms + ms, Math.Max(s.Max, ms));
+        });
+    }
+
     public static Scope Measure(string name) => Enabled ? new Scope(name, Clock.Elapsed.TotalMilliseconds) : default;
 
     public readonly struct Scope : IDisposable

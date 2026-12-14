@@ -127,6 +127,7 @@ public sealed partial class MainWindow
             return;
         }
         var (p, edited) = st.Value;
+        if (edited) Perf.Count("EditBarEdited");
         var name = p.Str("name");
         var pe = p.Str("effect");
         bool exclusive = p.Bool("exclusive") || _exclusiveEffects.Contains(pe);
