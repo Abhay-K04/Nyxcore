@@ -31,7 +31,8 @@ from ..hardware.handover import OlsHandoverManager, ControlOwner
 from ..effects.engine import (AnimationEngine, CUSTOM_PATTERNS, EFFECT_INFO, STUDIO_EFFECTS,
                               EffectType, parse_effect_type)
 from ..effects.custom import CustomEffectError, CustomEffectManager
-from ..profiles.manager import BUILTIN_PRESET_NAMES, LIBRARY_PRESET_NAMES, Profile, ProfileManager
+from ..profiles.manager import BUILTIN_PRESET_NAMES, DEFAULT_PRESETS, LIBRARY_PRESET_NAMES, Profile, ProfileManager
+from ..recents import RecentSlots
 from ..state import StateManager
 
 # Silence standard werkzeug HTTP request logs for ultra-clean console output
@@ -135,6 +136,31 @@ def on_engine_frame(colors: List[Tuple[int, int, int]]):
 engine = AnimationEngine(shm=shm, on_frame=on_engine_frame)
 
 
+def _effect_exists(name: str) -> Optional[str]:
+    custom = custom_effects.get(name)
+    if custom:
+        return custom["name"]
+    for e in EffectType:
+        if e.value.lower() == str(name).lower() and e not in (EffectType.APEX_OVERDRIVE, EffectType.CUSTOM):
+            return e.value
+    return None
+
+
+def _profile_exists(name: str) -> Optional[str]:
+    return {p.lower(): p for p in profiles_mgr.list_profiles()}.get(str(name).lower())
+
+
+# The Studio tab shows the 14 most recently used effects and the 20 most recently used profiles.
+effect_slots = RecentSlots(state_mgr, "studio_effects", "recent_effects", 14,
+                           defaults=lambda: list(STUDIO_EFFECTS), exists=_effect_exists)
+profile_slots = RecentSlots(state_mgr, "studio_profiles", "recent_profiles", 20,
+                            defaults=lambda: sorted(p.name for p in DEFAULT_PRESETS), exists=_profile_exists)
+
+
+def studio_lists() -> dict:
+    return {"effects_list": effect_slots.slots(), "studio_profiles": profile_slots.slots()}
+
+
 def apply_effect_by_name(name: str) -> None:
     """Run a built-in effect, or a custom one from the Library, by its name."""
     custom = custom_effects.get(name)
@@ -200,7 +226,7 @@ def get_status():
         "active_profile": state_mgr.state.get("active_profile", ""),
         "autostart": state_mgr.is_autostart_registered(),
         "close_to_tray": bool(state_mgr.state.get("close_to_tray", True)),
-        "effects_list": list(STUDIO_EFFECTS),
+        **studio_lists(),
     })
 
 
@@ -312,6 +338,7 @@ def set_effect():
         apply_effect_by_name(name)
         if custom and "speed" not in data:
             engine.speed = custom["speed"]
+        effect_slots.use(name)
 
     if "speed" in data:
         engine.speed = max(0.1, min(5.0, float(data["speed"])))
@@ -334,6 +361,7 @@ def set_effect():
         "effect": engine.effect_name,
         "speed": engine.speed,
         "brightness": engine.brightness,
+        **studio_lists(),
     })
 
 
@@ -362,9 +390,11 @@ def load_profile():
         "zone_colors": engine.zone_colors,
         "owner": "OmenPulse"
     })
+    profile_slots.use(profile.name)
     return jsonify({
         "success": True,
         "profile": profile.to_dict(),
+        **studio_lists(),
     })
 
 
@@ -409,6 +439,7 @@ def save_profile():
     if original and original != name and _valid_profile_name(original) \
             and original not in BUILTIN_PRESET_NAMES and original not in LIBRARY_PRESET_NAMES:
         profiles_mgr.delete_profile(original)
+        profile_slots.rename(original, name)
         if state_mgr.state.get("active_profile") == original:
             state_mgr.save_state({"active_profile": name})
 
@@ -420,11 +451,15 @@ def save_profile():
         zone_colors=zone_colors,
     )
     profiles_mgr.save_profile(profile)
+    # "Save current" on the Studio saves what is running, so it counts as using the profile.
+    if not any(k in data for k in ("effect", "zone_colors", "speed", "brightness")):
+        profile_slots.use(name)
     return jsonify({
         "success": True,
         "profile": profile.to_dict(),
         "profiles": profiles_mgr.list_profiles(),
-        "profiles_data": profiles_mgr.get_all_profiles_data()
+        "profiles_data": profiles_mgr.get_all_profiles_data(),
+        **studio_lists(),
     })
 
 
@@ -434,10 +469,13 @@ def delete_profile():
     name = data.get("name", "")
     deleted = (_valid_profile_name(name) and name not in BUILTIN_PRESET_NAMES
                and name not in LIBRARY_PRESET_NAMES and profiles_mgr.delete_profile(name))
+    if deleted:
+        profile_slots.forget(name)
     return jsonify({
         "success": deleted,
         "profiles": profiles_mgr.list_profiles(),
-        "profiles_data": profiles_mgr.get_all_profiles_data()
+        "profiles_data": profiles_mgr.get_all_profiles_data(),
+        **studio_lists(),
     })
 
 
@@ -477,8 +515,9 @@ def save_custom_effect():
     except OSError:
         return jsonify({"success": False, "error": "Couldn't write the custom effects file."}), 500
 
-    # Keep profiles that used the old name working after a rename.
+    # Keep profiles (and the Studio slot) that used the old name working after a rename.
     if original and original.lower() != saved["name"].lower():
+        effect_slots.rename(original, saved["name"])
         for prof_data in profiles_mgr.get_all_profiles_data():
             if prof_data["effect"].lower() == original.lower() and not prof_data["builtin"]:
                 prof = profiles_mgr.load_profile(prof_data["name"])
@@ -493,7 +532,8 @@ def save_custom_effect():
         engine.set_custom_effect(saved)
         state_mgr.save_state({"effect": engine.effect_name})
     payload = _library_payload()
-    payload.update({"success": True, "effect": saved, "profiles_data": profiles_mgr.get_all_profiles_data()})
+    payload.update({"success": True, "effect": saved, "profiles_data": profiles_mgr.get_all_profiles_data(),
+                    **studio_lists()})
     return jsonify(payload)
 
 
@@ -502,12 +542,14 @@ def delete_custom_effect():
     data = request.json or {}
     name = str(data.get("name", "")).strip()
     deleted = custom_effects.delete(name)
+    if deleted:
+        effect_slots.forget(name)
     if deleted and engine.effect == EffectType.CUSTOM and engine.custom_effect \
             and engine.custom_effect.get("name", "").lower() == name.lower():
         engine.set_effect(EffectType.STATIC)
         state_mgr.save_state({"effect": engine.effect_name})
     payload = _library_payload()
-    payload.update({"success": deleted, "effect": engine.effect_name})
+    payload.update({"success": deleted, "effect": engine.effect_name, **studio_lists()})
     return jsonify(payload)
 
 
@@ -561,10 +603,8 @@ def start_server(port: int = 54321):
         engine.effect = EffectType.CUSTOM
         engine.custom_effect = custom
     else:
-        for e in EffectType:
-            if e.value == saved_effect:
-                engine.effect = e
-                break
+        # parse_effect_type also maps effects that were merged into another one.
+        engine.effect = parse_effect_type(saved_effect)
 
     # 3. Restore saved speed & brightness
     engine.speed = float(state_mgr.state.get("speed", 1.0))

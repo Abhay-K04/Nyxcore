@@ -136,9 +136,14 @@
                         <button id="libraryEffectIndicator" type="button" class="badge badge-accent" hidden title="Running an effect from the Library. Click to open it.">
                             <svg class="icon"><use href="#i-grid"/></svg><span id="libraryEffectName">Library effect</span>
                         </button>
+                        <label class="search-field search-compact">
+                            <svg class="icon"><use href="#i-search"/></svg>
+                            <input id="effectSearch" type="search" placeholder="Search all effects" aria-label="Search all effects" spellcheck="false">
+                        </label>
                     </div>
 
                     <div id="effectsDeck" class="effects-grid" role="radiogroup" aria-label="Lighting effect"></div>
+                    <p id="effectsEmpty" class="empty" hidden>No effects match.</p>
 
                     <div class="sliders">
                         <label class="slider-field">
@@ -218,7 +223,7 @@
                     </div>
                     <label class="search-field">
                         <svg class="icon"><use href="#i-search"/></svg>
-                        <input id="profileSearch" type="search" placeholder="Search profiles" aria-label="Search profiles" spellcheck="false">
+                        <input id="profileSearch" type="search" placeholder="Search all profiles" aria-label="Search all profiles" spellcheck="false">
                     </label>
                     <ul id="profilesVault" class="profiles-grid" aria-label="Saved profiles"></ul>
                     <p id="profilesEmpty" class="empty" hidden>No profiles match your search.</p>

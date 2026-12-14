@@ -24,6 +24,8 @@ let activeProfileName = "";
 let cachedEffectsList = [];
 let cachedProfilesData = [];
 let profileFilter = "";
+let effectFilter = "";
+let cachedStudioProfiles = [];   // names of the 20 most recently used profiles, in card order
 let closeToTray = true;
 
 const EXCLUSIVE_EFFECTS = ["Apex Overdrive", "Vanguard Protocol"];
@@ -51,34 +53,58 @@ const EFFECT_ICONS = {
     "Binary Cascade": "🟢",
     "Digital Cascade": "🟢",
     "Matrix Green": "🟢",
-    "Audio Pulse (Ambient)": "🎼",
     "Reactive Ripple": "⌨️",
     "Reactive Typing": "⌨️",
     "Apex Overdrive": "⚡",
-    "Ocean Tide": "🌀",
     "Lava Lamp": "🫧",
     "Police Lights": "🚓",
-    "Candlelight": "🕯️",
-    "Rainbow Chase": "🎡",
-    "Comet Trail": "☄️",
     "Thunderstorm": "⛈️",
     "Sunrise Drift": "🌅",
     "Neon Sign": "🔆",
-    "Dual Tone": "🌗"
+    "Dual Tone": "🌗",
+    "Shockwave": "📡",
+    "Typing Heat": "🌡️",
+    "Key Heatmap": "🗺️",
+    "Chameleon": "🦎",
+    "Center Burst": "💥",
+    "Morse Code": "📶"
 };
 const CUSTOM_EFFECT_ICON = "🎛️";
 
-/** Profiles the Studio tab shows: the original presets and your own (the Library shows every profile). */
+/**
+ * Profiles the Studio tab shows: the 20 most recently used, in their card order.
+ * While searching, every profile in the Library is searched instead.
+ */
 function studioProfiles(list) {
-    return (list || []).filter(p => !p || p.collection !== "library");
+    list = list || [];
+    if (!cachedStudioProfiles.length) return list.filter(p => !p || p.collection !== "library");
+    const byName = new Map(list.map(p => [String(p.name).toLowerCase(), p]));
+    return cachedStudioProfiles.map(n => byName.get(n.toLowerCase())).filter(Boolean);
+}
+
+/** Take the Studio lists (recent effects and profiles) from any API answer that carries them. */
+function applyStudioLists(data) {
+    if (!data) return;
+    let changed = false;
+    if (Array.isArray(data.effects_list) && data.effects_list.join("|") !== cachedEffectsList.join("|")) {
+        cachedEffectsList = data.effects_list;
+        renderEffectsList(cachedEffectsList, currentEffect);
+    }
+    if (Array.isArray(data.studio_profiles) && data.studio_profiles.join("|") !== cachedStudioProfiles.join("|")) {
+        cachedStudioProfiles = data.studio_profiles;
+        changed = true;
+    }
+    if (Array.isArray(data.profiles_data) && data.profiles_data.length) cachedProfilesData = data.profiles_data;
+    if (changed || data.profiles_data) renderProfilesList(cachedProfilesData);
 }
 
 function getProfileIcon(name) {
     const n = (name || "").toLowerCase();
     const NEW_PRESET_ICONS = {
-        "coral reef": "🪸", "midnight lagoon": "🌙", "retro lava": "🫧", "night patrol": "🚓",
-        "cozy cabin": "🕯️", "pride parade": "🏳️‍🌈", "halley's comet": "☄️", "storm chaser": "⛈️",
-        "golden hour": "🌅", "vegas strip": "🎰", "yin & yang": "☯️", "toxic rave": "🧪",
+        "retro lava": "🫧", "night patrol": "🚓", "storm chaser": "⛈️", "golden hour": "🌅",
+        "vegas strip": "🎰", "yin & yang": "☯️", "mood ring": "💍", "big bang": "💥",
+        "omen signal": "📶", "royal velvet": "👑", "typewriter": "📝", "sonar ping": "📡",
+        "speed demon": "🏎️", "daylight": "🌤️",
     };
     if (NEW_PRESET_ICONS[n]) return NEW_PRESET_ICONS[n];
     if (n.includes("apex") || n.includes("vanguard")) return "🛡️";
@@ -298,6 +324,11 @@ function setupEventListeners() {
     $("btnRandomizeFull").addEventListener("click", randomizeFull);
     $("btnSaveProfile").addEventListener("click", openSaveProfileDialog);
 
+    $("effectSearch").addEventListener("input", (e) => {
+        effectFilter = e.target.value.trim().toLowerCase();
+        if (effectFilter && typeof lib !== "undefined" && !lib.loaded) loadLibrary();
+        renderEffectsList(cachedEffectsList, currentEffect);
+    });
     $("profileSearch").addEventListener("input", (e) => {
         profileFilter = e.target.value.trim().toLowerCase();
         renderProfilesList(cachedProfilesData);
@@ -443,6 +474,9 @@ function updateFullUiState(data) {
 
     if (data.effects_list && data.effects_list.length > 0) {
         cachedEffectsList = data.effects_list;
+    }
+    if (data.studio_profiles && data.studio_profiles.length > 0) {
+        cachedStudioProfiles = data.studio_profiles;
     }
     if (cachedEffectsList.length > 0) {
         renderEffectsList(cachedEffectsList, currentEffect);
@@ -812,10 +846,32 @@ async function randomizeFull() {
 // Effects
 // -------------------------------------------------------------
 
+/** Every effect name in the Library (built-in and your own), for the Studio search. */
+function allEffectNames() {
+    if (typeof lib === "undefined" || !lib.loaded) return cachedEffectsList.slice();
+    return lib.effects.map(e => e.name).concat(lib.customEffects.map(e => e.name));
+}
+
+function effectSearchText(name) {
+    let text = name.toLowerCase();
+    if (typeof lib !== "undefined" && lib.loaded) {
+        const info = lib.effects.find(e => e.name === name);
+        if (info) text += " " + (info.category + " " + info.description).toLowerCase();
+        else if (lib.customEffects.some(e => e.name === name)) text += " custom";
+    }
+    return text;
+}
+
 function renderEffectsList(effects, activeEffect) {
     const deck = $("effectsDeck");
     // The exclusive Apex Overdrive has no card: the "Apex Overdrive (exclusive)" badge shows while it runs.
-    const names = (effects || []).filter(n => !EXCLUSIVE_EFFECTS.includes(n));
+    // While searching, the grid shows matches from the whole Library instead of the recent 14.
+    const source = effectFilter ? allEffectNames().filter(n => effectSearchText(n).includes(effectFilter)) : (effects || []);
+    const names = source.filter(n => !EXCLUSIVE_EFFECTS.includes(n));
+    // More than 14 matches: let the grid scroll while searching.
+    deck.classList.toggle("is-searching", names.length > 14);
+    const empty = $("effectsEmpty");
+    if (empty) empty.hidden = !effectFilter || names.length > 0;
 
     const signature = names.join("|");
     if (deck.dataset.signature !== signature) {
@@ -837,7 +893,8 @@ function buildEffectTile(name) {
     const icon = document.createElement("span");
     icon.className = "effect-icon";
     icon.setAttribute("aria-hidden", "true");
-    icon.textContent = EFFECT_ICONS[name] || "✨";
+    const isCustom = typeof isCustomEffectName === "function" && isCustomEffectName(name);
+    icon.textContent = isCustom ? CUSTOM_EFFECT_ICON : (EFFECT_ICONS[name] || "✨");
     tile.appendChild(icon);
 
     const label = document.createElement("span");
@@ -892,7 +949,8 @@ function markActiveEffect(name, scroll) {
     // Effects from the Library have no Studio card: name the running one in the header instead.
     const libBadge = $("libraryEffectIndicator");
     if (libBadge) {
-        libBadge.hidden = any || exclusive || !name || tiles.length === 0;
+        const inRecent = cachedEffectsList.some(n => n === name);
+        libBadge.hidden = any || inRecent || exclusive || !name || tiles.length === 0;
         $("libraryEffectName").textContent = name || "";
     }
     if (typeof libraryRefresh === "function") libraryRefresh();
@@ -915,12 +973,13 @@ function postEffectUpdateThrottled(params) {
 
 async function postEffectUpdate(params) {
     try {
-        await fetch("/api/effect", {
+        const res = await fetch("/api/effect", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(params)
         });
         updateHandoverDisplay("OmenFLUX", true, currentOlsPid);
+        if ("effect" in params) applyStudioLists(await res.json());
     } catch (e) {
         console.error("Effect update error:", e);
     }
@@ -947,8 +1006,11 @@ function renderProfilesList(profiles) {
     const listEl = $("profilesVault");
     listEl.innerHTML = "";
 
-    profiles = studioProfiles(profiles);
-    $("profilesCountBadge").textContent = String(profiles.length);
+    const recent = studioProfiles(profiles);
+    $("profilesCountBadge").textContent = String(recent.length);
+    // While searching, look through every profile in the Library, not just the recent 20.
+    profiles = profileFilter ? (profiles || []) : recent;
+    listEl.classList.toggle("is-searching", !!profileFilter);
 
     const visible = (profiles || []).filter(item => {
         const name = (typeof item === "string" ? item : item.name) || "";
@@ -1089,6 +1151,7 @@ async function loadProfile(name) {
         const data = await res.json();
         if (data.success && data.profile) {
             activeProfileName = name;
+            if (data.studio_profiles) cachedStudioProfiles = data.studio_profiles;
             updateFullUiState({
                 owner: "OmenFLUX",
                 ols_running: true,
@@ -1122,6 +1185,7 @@ async function saveCurrentProfile(name) {
         if (!data.success) return data.error || "Couldn't save the profile.";
         activeProfileName = name;
         if (data.profiles_data) cachedProfilesData = data.profiles_data;
+        if (data.studio_profiles) cachedStudioProfiles = data.studio_profiles;
         renderProfilesList(cachedProfilesData);
         toast(`Saved “${name}”`, "success");
         return null;
@@ -1142,6 +1206,7 @@ async function deleteProfile(name) {
         if (data.success) {
             if (data.profiles_data) cachedProfilesData = data.profiles_data;
             else cachedProfilesData = cachedProfilesData.filter(p => p.name !== name);
+            if (data.studio_profiles) cachedStudioProfiles = data.studio_profiles;
             if (activeProfileName === name) activeProfileName = "";
             renderProfilesList(cachedProfilesData);
             toast(`Deleted “${name}”`);
