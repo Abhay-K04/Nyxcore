@@ -93,6 +93,9 @@ function applyLibraryPayload(data) {
     if (data.patterns) lib.patterns = data.patterns;
     lib.loaded = true;
     renderLibrary();
+    // Studio lists (recent effects/profiles) may have changed, and its search may be waiting for the Library.
+    applyStudioLists(data);
+    if (effectFilter) renderEffectsList(cachedEffectsList, currentEffect);
 }
 
 // -------------------------------------------------------------
@@ -458,9 +461,7 @@ async function saveEffectFromEditor(apply) {
         }
         $("dlgEffectEditor").close("ok");
         const renamedRunning = lib.editingEffect && currentEffect === lib.editingEffect;
-        if (data.profiles_data) cachedProfilesData = data.profiles_data;
         applyLibraryPayload(data);
-        renderProfilesList(cachedProfilesData);
         if (apply) {
             await applyLibEffect(data.effect.name);
         } else {
@@ -702,8 +703,7 @@ async function saveProfileFromEditor(apply) {
         }
         $("dlgProfileEditor").close("ok");
         if (lib.editingProfile && activeProfileName === lib.editingProfile) activeProfileName = name;
-        if (data.profiles_data) cachedProfilesData = data.profiles_data;
-        renderProfilesList(cachedProfilesData);
+        applyStudioLists(data);
         if (apply) {
             activeProfileName = name;
             await loadProfile(name);
@@ -732,6 +732,7 @@ function bindRange(inputId, outId, fmt) {
 
 function setupLibrary() {
     setupViewTabs();
+    if (!lib.loaded) loadLibrary();
 
     $("libEffectSearch").addEventListener("input", (e) => {
         lib.effectQuery = e.target.value.trim().toLowerCase();

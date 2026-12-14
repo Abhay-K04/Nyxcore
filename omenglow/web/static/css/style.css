@@ -1591,3 +1591,21 @@ input[type="color"]:focus-visible { outline: 2px solid var(--accent); outline-of
     .pattern-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .form-two { grid-template-columns: 1fr; }
 }
+
+/* Studio search boxes (they search the whole Library) */
+.effects-card .card-head { justify-content: flex-start; }
+.search-compact {
+    flex: 0 1 220px;
+    min-width: 150px;
+    height: 30px;
+    margin: 0 0 0 auto;
+}
+.search-compact input { font-size: 12.5px; }
+.effects-grid.is-searching {
+    overflow-y: auto;
+    grid-template-rows: none;
+    grid-auto-rows: 92px;
+    padding-right: 4px;
+}
+.effects-card .empty { padding: 12px 0; }
+.search-field input:focus, .search-field input:focus-visible { outline: none; }
