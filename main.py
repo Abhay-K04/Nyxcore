@@ -341,6 +341,9 @@ def run_web_studio(background: bool = False, ui: str = "auto"):
     def on_tray_exit():
         app_state.should_exit = True
 
+    # `main.py --quit` sets this named event: quit exactly like Quit in the tray menu.
+    _listen_for_quit_request(on_tray_exit)
+
     # Start system tray icon
     tray = OmenSystemTray(
         on_open_studio=on_open_studio,
@@ -379,6 +382,49 @@ def run_web_studio(background: bool = False, ui: str = "auto"):
     finally:
         tray.stop()
         stop_server()
+
+
+ENGINE_QUIT_EVENT = "Local\\NYXCORE.Engine.Quit"
+
+
+def _listen_for_quit_request(on_quit):
+    """Create ENGINE_QUIT_EVENT and call on_quit when another process sets it."""
+    try:
+        kernel32 = ctypes.windll.kernel32
+        kernel32.CreateEventW.restype = ctypes.c_void_p
+        handle = kernel32.CreateEventW(None, True, False, ENGINE_QUIT_EVENT)  # manual reset
+        if not handle:
+            return
+    except Exception:
+        return
+
+    def _wait():
+        if kernel32.WaitForSingleObject(ctypes.c_void_p(handle), 0xFFFFFFFF) == 0:
+            on_quit()
+
+    threading.Thread(target=_wait, name="engine-quit-listener", daemon=True).start()
+
+
+def request_running_quit(timeout: float = 20.0) -> bool:
+    """Ask a running NYXCORE to quit (as from the tray) and wait for it to exit. True if one was running."""
+    kernel32 = ctypes.windll.kernel32
+    kernel32.OpenEventW.restype = ctypes.c_void_p
+    EVENT_MODIFY_STATE, SYNCHRONIZE = 0x0002, 0x00100000
+    handle = kernel32.OpenEventW(EVENT_MODIFY_STATE | SYNCHRONIZE, False, ENGINE_QUIT_EVENT)
+    if not handle:
+        return False
+    try:
+        kernel32.SetEvent(ctypes.c_void_p(handle))
+    finally:
+        kernel32.CloseHandle(ctypes.c_void_p(handle))
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        h = kernel32.OpenEventW(SYNCHRONIZE, False, ENGINE_QUIT_EVENT)
+        if not h:
+            return True  # the engine process is gone (its event went with it)
+        kernel32.CloseHandle(ctypes.c_void_p(h))
+        time.sleep(0.25)
+    return True
 
 
 def run_legacy_gui():
@@ -441,12 +487,18 @@ def main():
     parser.add_argument("--profile", type=str, help="Apply a saved profile by name")
     parser.add_argument("--legacy-ui", action="store_true", help="Launch older CustomTkinter GUI instead of modern Web Studio")
     parser.add_argument("--background", action="store_true", help="Run silently in the background (tray & engine only, Studio window starts hidden)")
+    parser.add_argument("--quit", action="store_true", help="Quit a running NYXCORE (like Quit in the tray menu)")
     parser.add_argument("--ui", choices=["auto", "winui", "webview", "browser"], default=None,
                         help="Studio window: native WinUI app, WebView2 window or browser app mode (default: auto)")
 
     args = parser.parse_args()
 
-    if args.status:
+    if args.quit:
+        if request_running_quit():
+            print("[OK] NYXCORE has quit.")
+        else:
+            print("[INFO] NYXCORE isn't running.")
+    elif args.status:
         run_cli_status()
     elif args.take_control:
         handover = OlsHandoverManager()
