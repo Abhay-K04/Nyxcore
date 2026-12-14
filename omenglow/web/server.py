@@ -6,7 +6,9 @@ Lightweight, high-performance Flask API serving the next-generation Cyberpunk RG
 import json
 import logging
 import os
+import hmac
 import queue
+import secrets
 import sys
 import threading
 import time
@@ -23,7 +25,6 @@ if sys.stderr is None:
         pass
 from typing import Dict, List, Optional, Tuple
 from flask import Flask, Response, jsonify, render_template, request, send_from_directory
-from flask_cors import CORS
 
 from ..hardware.shared_memory import SharedMemoryLighting
 from ..hardware.handover import OlsHandoverManager, ControlOwner
@@ -52,7 +53,48 @@ else:
     template_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "templates"))
 
 app = Flask(__name__, static_folder=static_dir, template_folder=template_dir)
-CORS(app)
+
+# -------------------------------------------------------------
+# Local API lockdown
+# -------------------------------------------------------------
+# The Studio UI is served from this same server, so its requests are
+# same-origin and need no CORS headers. We deliberately send none, which
+# stops other web pages from reading API responses.
+#
+# On top of that, every /api/* call must carry a secret generated fresh on
+# each launch. The token is only handed to the Studio page itself (rendered
+# into index.html), so a random website or local process can't drive the
+# keyboard, suspend OMEN Light Studio or quit the app.
+API_TOKEN = secrets.token_urlsafe(32)
+TOKEN_HEADER = "X-OmenFlux-Token"
+_server_port = 54321
+
+
+def _allowed_hosts() -> set:
+    return {f"127.0.0.1:{_server_port}", f"localhost:{_server_port}"}
+
+
+def _allowed_origins() -> set:
+    return {f"http://{h}" for h in _allowed_hosts()}
+
+
+@app.before_request
+def enforce_local_access():
+    # Block DNS-rebinding: a page on evil.example resolving to 127.0.0.1 sends Host: evil.example.
+    if request.host not in _allowed_hosts():
+        return jsonify({"error": "Forbidden host"}), 403
+
+    # Browsers send Origin on cross-origin requests and on same-origin POSTs.
+    origin = request.headers.get("Origin")
+    if origin and origin not in _allowed_origins():
+        return jsonify({"error": "Forbidden origin"}), 403
+
+    if request.path.startswith("/api/"):
+        # EventSource can't set headers, so the SSE stream also accepts ?token=.
+        supplied = request.headers.get(TOKEN_HEADER) or request.args.get("token") or ""
+        if not hmac.compare_digest(supplied.encode(), API_TOKEN.encode()):
+            return jsonify({"error": "Unauthorized"}), 401
+    return None
 
 # Global State & Controllers
 shm = SharedMemoryLighting()
@@ -104,7 +146,10 @@ def broadcast_sse(data: dict):
 
 @app.route("/")
 def index():
-    return render_template("index.html")
+    resp = app.make_response(render_template("index.html", api_token=API_TOKEN))
+    # The page embeds the per-launch token: never cache it.
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
 
 
 @app.route("/api/heartbeat", methods=["POST"])
@@ -366,6 +411,9 @@ def sse_stream():
 
 def start_server(port: int = 54321):
     """Start background animation engine, restore options chosen before shutdown, and launch Flask server."""
+    global _server_port
+    _server_port = port
+
     # 1. Restore saved zone colors
     saved_colors = state_mgr.state.get("zone_colors")
     if saved_colors and len(saved_colors) == 4:

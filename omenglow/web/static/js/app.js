@@ -363,7 +363,7 @@ async function releaseToOls() {
 // -------------------------------------------------------------
 
 function connectSseStream() {
-    const sse = new EventSource("/api/stream");
+    const sse = new EventSource("/api/stream?token=" + encodeURIComponent(window.OMENFLUX_TOKEN || ""));
 
     sse.onmessage = (event) => {
         try {
