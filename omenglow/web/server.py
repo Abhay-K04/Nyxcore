@@ -185,16 +185,22 @@ def broadcast_sse(data: dict):
     if not sse_subscribers:
         return  # window closed/hidden: nobody to send to (new clients get a fresh "init" payload)
     payload = f"data: {json.dumps(data)}\n\n"
+    is_frame = data.get("type") == "frame"
     with sse_lock:
-        dead = []
         for q in sse_subscribers:
-            try:
-                q.put_nowait(payload)
-            except Exception:
-                dead.append(q)
-        for d in dead:
-            if d in sse_subscribers:
-                sse_subscribers.remove(d)
+            # A client that falls behind (window busy for a moment) keeps its subscription: removing it
+            # here used to leave the stream open but silent for good. A full queue skips a preview frame (the next one replaces it); a status message evicts the oldest entry.
+            for _ in range(3):
+                try:
+                    q.put_nowait(payload)
+                    break
+                except queue.Full:
+                    if is_frame:
+                        break
+                    try:
+                        q.get_nowait()
+                    except queue.Empty:
+                        pass
 
 
 @app.route("/")
@@ -224,10 +230,11 @@ def get_status():
     all_profiles = [p["name"] for p in all_profiles_data]
     active_colors = shm.read_current_colors() or engine.zone_colors
 
+    ols_pid = handover.get_ols_pid()  # one process scan, not two
     return jsonify({
         "owner": handover.current_owner.value,
-        "ols_running": handover.is_ols_running(),
-        "ols_pid": handover.get_ols_pid(),
+        "ols_running": ols_pid is not None,
+        "ols_pid": ols_pid,
         "ols_helper": handover.is_helper_running(),
         "effect": engine.effect_name,
         "speed": engine.speed,
@@ -628,7 +635,10 @@ def sse_stream():
 
         try:
             while True:
-                data = q.get()
+                try:
+                    data = q.get(timeout=15)
+                except queue.Empty:
+                    data = ": keepalive\n\n"  # also finds clients that went away without closing
                 yield data
         except GeneratorExit:
             with sse_lock:
