@@ -42,20 +42,23 @@ class EffectType(Enum):
     STARLIGHT = "Cosmic Starlight"
     CASCADE = "Binary Cascade"
     SOLAR_FLARE = "Solar Flare"
-    AUDIO_PULSE = "Audio Pulse (Ambient)"
     REACTIVE = "Reactive Ripple"
     APEX_OVERDRIVE = "Apex Overdrive"  # Exclusive high-octane kinetic combo engine for Apex Vanguard
     # Library effects (added with the Library tab)
-    OCEAN_TIDE = "Ocean Tide"
     LAVA_LAMP = "Lava Lamp"
     POLICE = "Police Lights"
-    CANDLE = "Candlelight"
-    RAINBOW_CHASE = "Rainbow Chase"
-    COMET = "Comet Trail"
     THUNDERSTORM = "Thunderstorm"
     SUNRISE = "Sunrise Drift"
     NEON_SIGN = "Neon Sign"
     DUAL_TONE = "Dual Tone"
+    # Keystroke-driven effects (they react to what you type)
+    SHOCKWAVE = "Shockwave"
+    TYPING_HEAT = "Typing Heat"
+    HEATMAP = "Key Heatmap"
+    CHAMELEON = "Chameleon"
+    # Rhythm effects
+    CENTER_BURST = "Center Burst"
+    MORSE = "Morse Code"
     # A user-made effect from the Library; its definition lives in AnimationEngine.custom_effect
     CUSTOM = "Custom"
 
@@ -64,7 +67,7 @@ class EffectType(Enum):
 STUDIO_EFFECTS: Tuple[str, ...] = (
     "Static", "Breathing", "Color Wave", "Spectrum Cycle", "Heartbeat", "Knight Rider Scanner",
     "Prismatic Aurora", "Plasma Pulse", "Cyber Glitch", "Cosmic Starlight", "Binary Cascade",
-    "Solar Flare", "Audio Pulse (Ambient)", "Reactive Ripple",
+    "Solar Flare", "Shockwave", "Reactive Ripple",
 )
 
 # Library metadata: category and a one-line description for every built-in effect.
@@ -81,18 +84,28 @@ EFFECT_INFO: Dict[str, Tuple[str, str]] = {
     "Cosmic Starlight": ("Calm", "Zones twinkle at random like stars."),
     "Binary Cascade": ("Energetic", "Fast falling data streams."),
     "Solar Flare": ("Nature", "Flickering fire in reds, oranges and gold."),
-    "Audio Pulse (Ambient)": ("Energetic", "A bass-like throb with a mid-range swell."),
     "Reactive Ripple": ("Reactive", "Each zone lights up when you press a key in it."),
-    "Ocean Tide": ("Nature", "Blue-green swells roll in and out like waves on a shore."),
     "Lava Lamp": ("Calm", "Your colours slowly blend into each other like wax in a lava lamp."),
     "Police Lights": ("Energetic", "Red and blue emergency flashes, left versus right."),
-    "Candlelight": ("Calm", "A warm, gentle candle flicker."),
-    "Rainbow Chase": ("Flow", "Rainbow colours chase each other across the keyboard."),
-    "Comet Trail": ("Energetic", "A bright head races across the zones with a fading tail."),
     "Thunderstorm": ("Nature", "Dim storm clouds broken by sudden lightning strikes."),
     "Sunrise Drift": ("Nature", "Night blue slowly warms to sunrise orange and back."),
     "Neon Sign": ("Energetic", "Steady neon tubes that buzz and flicker now and then."),
     "Dual Tone": ("Flow", "Zones 1-2 and 3-4 swap colours with a smooth crossfade."),
+    "Shockwave": ("Reactive", "Each key press sends a ring of light out from its zone across the keyboard."),
+    "Typing Heat": ("Reactive", "The faster you type, the hotter it glows: cool blue at rest, white-hot at full speed."),
+    "Key Heatmap": ("Reactive", "Zones you type in most glow brighter and slowly cool down when you stop."),
+    "Chameleon": ("Reactive", "Every key press nudges all your colours a step around the colour wheel."),
+    "Center Burst": ("Energetic", "Light bursts from the middle of the keyboard out to both edges."),
+    "Morse Code": ("Energetic", "Blinks O-M-E-N in Morse code, over and over."),
+}
+
+# Effects that were merged into a similar one. Old profiles that use them keep working.
+RETIRED_EFFECTS: Dict[str, str] = {
+    "Audio Pulse (Ambient)": "Heartbeat",
+    "Ocean Tide": "Prismatic Aurora",
+    "Candlelight": "Solar Flare",
+    "Rainbow Chase": "Spectrum Cycle",
+    "Comet Trail": "Knight Rider Scanner",
 }
 
 # Patterns a custom effect can be built from, with descriptions for the Library.
@@ -120,7 +133,37 @@ EFFECT_ALIASES: Dict[str, EffectType] = {
     "Apex Protocol": EffectType.APEX_OVERDRIVE,
     "Vanguard": EffectType.APEX_OVERDRIVE,
     "Apex Overdrive": EffectType.APEX_OVERDRIVE,
+    "Audio Pulse (Ambient)": EffectType.HEARTBEAT,
+    "Audio Pulse": EffectType.HEARTBEAT,
+    "Ocean Tide": EffectType.AURORA,
+    "Candlelight": EffectType.SOLAR_FLARE,
+    "Rainbow Chase": EffectType.SPECTRUM,
+    "Comet Trail": EffectType.SCANNER,
 }
+
+# Effects that need the keyboard watcher running.
+KEY_EFFECTS = frozenset({
+    EffectType.REACTIVE, EffectType.APEX_OVERDRIVE, EffectType.SHOCKWAVE,
+    EffectType.TYPING_HEAT, EffectType.HEATMAP, EffectType.CHAMELEON,
+})
+
+# O-M-E-N in Morse code as on/off units: dot = 1 on, dash = 3 on, 1 off inside a letter,
+# 3 off between letters and 7 off before it repeats.
+_MORSE = {"O": "---", "M": "--", "E": ".", "N": "-."}
+
+
+def _morse_units(word: str) -> List[bool]:
+    units: List[bool] = []
+    for li, letter in enumerate(word):
+        for si, sym in enumerate(_MORSE[letter]):
+            units += [True] * (3 if sym == "-" else 1)
+            if si < len(_MORSE[letter]) - 1:
+                units.append(False)
+        units += [False] * (3 if li < len(word) - 1 else 7)
+    return units
+
+
+MORSE_UNITS = _morse_units("OMEN")
 
 
 def parse_effect_type(name: str) -> EffectType:
@@ -270,6 +313,16 @@ class AnimationEngine:
         self._next_flash_tick: float = 0.0
         self._neon_off_until: List[float] = [0.0, 0.0, 0.0, 0.0]
 
+        # Keystroke effects: individual presses (not holds) recorded by _register_press
+        self._keys_down: set = set()
+        self._press_log: List[float] = []                       # press times, last few seconds
+        self._shock_waves: List[Tuple[float, int]] = []         # (time, zone) of recent presses
+        self._zone_heat: List[float] = [0.0, 0.0, 0.0, 0.0]      # Key Heatmap level per zone
+        self._typing_heat: float = 0.0                           # Typing Heat level, smoothed
+        self._hue_target: float = 0.0                            # Chameleon hue shift target
+        self._hue_shift: float = 0.0                             # Chameleon hue shift, eased
+        self._last_key_fx_tick: float = time.perf_counter()
+
         # Definition of the active custom effect: {"name", "pattern", "colors": [(r, g, b), ...]}
         self.custom_effect: Optional[dict] = None
 
@@ -362,14 +415,19 @@ class AnimationEngine:
         ensuring keys illuminate strictly their own zone with zero cross-zone bleed.
         """
         while self._active:
-            if self._paused or self.effect not in (EffectType.REACTIVE, EffectType.APEX_OVERDRIVE):
+            if self._paused or self.effect not in KEY_EFFECTS:
                 time.sleep(0.04)
                 continue
             now = time.perf_counter()
             for vk in REACTIVE_VIRTUAL_KEYS:
                 st = user32.GetAsyncKeyState(vk)
+                if not st & 0x8000:
+                    self._keys_down.discard(vk)
                 if st & 0x8000:
                     z = KEY_ZONE_MAP.get(vk)
+                    if vk not in self._keys_down and z is not None and 0 <= z < 4:
+                        self._keys_down.add(vk)
+                        self._register_press(z, now)
                     if z is not None and 0 <= z < 4:
                         self._zone_press_times[z] = now
                         self._last_key_press_time = now
@@ -379,10 +437,22 @@ class AnimationEngine:
                             self._overdrive_heat = min(1.0, self._overdrive_heat + 0.18)
             time.sleep(0.008)  # 125 Hz polling (~8ms)
 
+    def _register_press(self, zone: int, now: float):
+        """Record one key press (a new press, not a held key) for the keystroke effects."""
+        self._press_log.append(now)
+        if len(self._press_log) > 64:
+            del self._press_log[:-64]
+        self._shock_waves.append((now, zone))
+        if len(self._shock_waves) > 8:
+            del self._shock_waves[:-8]
+        self._zone_heat[zone] = min(1.0, self._zone_heat[zone] + 0.10)
+        self._hue_target += 0.06
+
     def trigger_key_press(self, zone: int):
         """Trigger an immediate reactive illumination for the specified zone (0-3)."""
         if 0 <= zone < 4:
             now = time.perf_counter()
+            self._register_press(zone, now)
             self._zone_press_times[zone] = now
             self._last_key_press_time = now
             self._last_key_zone = zone
@@ -628,18 +698,6 @@ class AnimationEngine:
             return frames
 
         # 13. AUDIO PULSE (Ambient): Rhythmic acoustic throb modeling bass tempo
-        elif self.effect == EffectType.AUDIO_PULSE:
-            period = 0.85
-            scaled_pos = (scaled_t % period) / period
-            bass_thump = math.exp(-scaled_pos * 6.0)
-            mid_swell = 0.4 * (math.sin(scaled_t * 4.0) + 1.0) / 2.0
-            intensity = 0.12 + 0.88 * max(bass_thump, mid_swell)
-            frames = []
-            for i in range(4):
-                r, g, b = self.zone_colors[i]
-                frames.append((int(r * intensity * bri), int(g * intensity * bri), int(b * intensity * bri)))
-            return frames
-
         # 14. REACTIVE RIPPLE: Dynamic typing reactivity where pressing a key illuminates ONLY its zone
         elif self.effect == EffectType.REACTIVE:
             now = time.perf_counter()
@@ -747,17 +805,6 @@ class AnimationEngine:
 
         # ---- Library effects -------------------------------------------------
 
-        elif self.effect == EffectType.OCEAN_TIDE:
-            frames = []
-            for i in range(4):
-                swell = (math.sin(scaled_t * 1.1 - i * 0.9) + 1.0) / 2.0
-                foam = max(0.0, math.sin(scaled_t * 1.1 - i * 0.9 - 0.6)) ** 8
-                hue = 0.50 + 0.08 * swell          # teal -> blue
-                val = (0.25 + 0.75 * swell ** 1.4) * bri
-                r, g, b = hsv_to_rgb255(hue, 0.95 - 0.6 * foam, val)
-                frames.append((min(255, r + int(120 * foam * bri)), min(255, g + int(120 * foam * bri)), b))
-            return frames
-
         elif self.effect == EffectType.LAVA_LAMP:
             frames = []
             for i in range(4):
@@ -784,41 +831,6 @@ class AnimationEngine:
                     c, on = blue, right_on
                 lvl = (1.0 if on else 0.04) * bri
                 frames.append((int(c[0] * lvl), int(c[1] * lvl), int(c[2] * lvl)))
-            return frames
-
-        elif self.effect == EffectType.CANDLE:
-            frames = []
-            for i in range(4):
-                flick = (0.72
-                         + 0.14 * math.sin(scaled_t * 7.3 + i * 1.9)
-                         + 0.08 * math.sin(scaled_t * 13.1 - i * 2.7)
-                         + 0.06 * math.sin(scaled_t * 2.1 + i))
-                lvl = max(0.35, min(1.0, flick)) * bri
-                frames.append((int(255 * lvl), int(140 * lvl * lvl), int(40 * lvl ** 3)))
-            return frames
-
-        elif self.effect == EffectType.RAINBOW_CHASE:
-            frames = []
-            for i in range(4):
-                hue = (scaled_t * 0.45 - i * 0.25) % 1.0
-                frames.append(hsv_to_rgb255(hue, 1.0, bri))
-            return frames
-
-        elif self.effect == EffectType.COMET:
-            pos = (scaled_t * 1.6) % 5.0 - 0.5      # head travels 0 -> 3 then off the edge
-            frames = []
-            for i in range(4):
-                d = pos - i
-                if d < 0:
-                    lvl = max(0.0, 1.0 + d * 3.0)           # just ahead of the head
-                else:
-                    lvl = math.exp(-d * 1.6)                # tail behind the head
-                lvl = max(0.03, min(1.0, lvl))
-                base = self.zone_colors[i]
-                tip = max(0.0, 1.0 - abs(d) * 2.5)
-                frames.append((int(min(255, base[0] * lvl + 200 * tip) * bri),
-                               int(min(255, base[1] * lvl + 200 * tip) * bri),
-                               int(min(255, base[2] * lvl + 200 * tip) * bri)))
             return frames
 
         elif self.effect == EffectType.THUNDERSTORM:
@@ -873,10 +885,102 @@ class AnimationEngine:
                 frames.append((int(col[0] * bri), int(col[1] * bri), int(col[2] * bri)))
             return frames
 
+        elif self.effect in (EffectType.SHOCKWAVE, EffectType.TYPING_HEAT, EffectType.HEATMAP, EffectType.CHAMELEON):
+            return self._compute_key_frame(scaled_t, bri)
+
+        elif self.effect == EffectType.CENTER_BURST:
+            phase = (scaled_t / 1.6) % 1.0
+            frames = []
+            for i in range(4):
+                dist = 0.0 if i in (1, 2) else 1.0          # middle zones first, then the edges
+                front = phase * 3.0 - dist
+                lvl = math.exp(-(front ** 2) * 4.0) if front > -0.6 else 0.0
+                lvl = max(0.05, min(1.0, lvl))
+                r, g, b = self.zone_colors[i]
+                frames.append((int(r * lvl * bri), int(g * lvl * bri), int(b * lvl * bri)))
+            return frames
+
+        elif self.effect == EffectType.MORSE:
+            unit = int(scaled_t / 0.16) % len(MORSE_UNITS)
+            lvl = (1.0 if MORSE_UNITS[unit] else 0.06) * bri
+            return [(int(r * lvl), int(g * lvl), int(b * lvl)) for (r, g, b) in self.zone_colors]
+
         elif self.effect == EffectType.CUSTOM:
             return self._compute_custom_frame(scaled_t, bri)
 
         return self.zone_colors
+
+    def _compute_key_frame(self, st: float, bri: float) -> List[Tuple[int, int, int]]:
+        """Keystroke effects: Shockwave, Typing Heat, Key Heatmap and Chameleon."""
+        now = time.perf_counter()
+        dt = max(0.0, min(0.25, now - self._last_key_fx_tick))
+        self._last_key_fx_tick = now
+        spd = max(0.2, self.speed)
+
+        def scale(c, lvl):
+            return (int(min(255, c[0] * lvl) * bri), int(min(255, c[1] * lvl) * bri), int(min(255, c[2] * lvl) * bri))
+
+        if self.effect == EffectType.SHOCKWAVE:
+            frames = []
+            self._shock_waves = [(t0, z) for (t0, z) in self._shock_waves if now - t0 < 1.6 / spd]
+            for i in range(4):
+                lvl = 0.06
+                white = 0.0
+                for (t0, z) in self._shock_waves:
+                    age = (now - t0) * spd
+                    radius = age * 6.0                           # zones per second
+                    ring = math.exp(-((abs(i - z) - radius) ** 2) * 2.5) * math.exp(-age * 1.2)
+                    lvl += ring
+                    white += ring * 0.35 if abs(i - z) < 0.5 else 0.0
+                lvl, white = min(1.0, lvl), min(0.5, white)
+                r, g, b = self.zone_colors[i]
+                frames.append((int(min(255, r * lvl + 255 * white) * bri),
+                               int(min(255, g * lvl + 255 * white) * bri),
+                               int(min(255, b * lvl + 255 * white) * bri)))
+            return frames
+
+        if self.effect == EffectType.TYPING_HEAT:
+            window = 2.0
+            self._press_log = [t0 for t0 in self._press_log if now - t0 < window]
+            rate = len(self._press_log) / window                # key presses per second
+            target = min(1.0, rate / (7.0 * spd))               # ~7 presses/s is full heat at 1.0x
+            ease = 1.0 - math.exp(-dt * (4.0 if target > self._typing_heat else 0.8))
+            self._typing_heat += (target - self._typing_heat) * ease
+            h = self._typing_heat
+            stops = [(0.0, (0, 70, 255)), (0.3, (0, 220, 200)), (0.55, (255, 200, 0)),
+                     (0.8, (255, 50, 0)), (1.0, (255, 235, 220))]
+            col = stops[-1][1]
+            for (p0, c0), (p1, c1) in zip(stops, stops[1:]):
+                if h <= p1:
+                    col = interpolate_rgb(c0, c1, (h - p0) / (p1 - p0))
+                    break
+            frames = []
+            for i in range(4):
+                shimmer = 0.85 + 0.15 * math.sin(st * (2.0 + 10.0 * h) + i * 1.3)
+                frames.append(scale(col, (0.35 + 0.65 * h) * shimmer))
+            return frames
+
+        if self.effect == EffectType.HEATMAP:
+            cool = 0.07 * spd                                    # heat lost per second
+            frames = []
+            for i in range(4):
+                self._zone_heat[i] = max(0.0, self._zone_heat[i] - cool * dt)
+                h = self._zone_heat[i]
+                base = self.zone_colors[i]
+                if h < 0.7:
+                    frames.append(scale(base, 0.08 + 0.92 * (h / 0.7)))
+                else:
+                    frames.append(scale(interpolate_rgb(base, (255, 255, 255), (h - 0.7) / 0.3 * 0.7), 1.0))
+            return frames
+
+        # CHAMELEON
+        self._hue_shift += (self._hue_target - self._hue_shift) * (1.0 - math.exp(-dt * 6.0 * spd))
+        frames = []
+        for i in range(4):
+            h0, s0, v0 = rgb_to_hsv(*self.zone_colors[i])
+            breathe = 0.85 + 0.15 * math.sin(st * 1.2 + i)
+            frames.append(hsv_to_rgb255((h0 + self._hue_shift) % 1.0, max(0.6, s0), max(0.5, v0) * breathe * bri))
+        return frames
 
     def _compute_custom_frame(self, st: float, bri: float) -> List[Tuple[int, int, int]]:
         """Render a user-made effect from its pattern and colour list."""

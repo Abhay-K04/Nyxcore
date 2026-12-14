@@ -53,20 +53,21 @@ const EFFECT_ICONS = {
     "Binary Cascade": "🟢",
     "Digital Cascade": "🟢",
     "Matrix Green": "🟢",
-    "Audio Pulse (Ambient)": "🎼",
     "Reactive Ripple": "⌨️",
     "Reactive Typing": "⌨️",
     "Apex Overdrive": "⚡",
-    "Ocean Tide": "🌀",
     "Lava Lamp": "🫧",
     "Police Lights": "🚓",
-    "Candlelight": "🕯️",
-    "Rainbow Chase": "🎡",
-    "Comet Trail": "☄️",
     "Thunderstorm": "⛈️",
     "Sunrise Drift": "🌅",
     "Neon Sign": "🔆",
-    "Dual Tone": "🌗"
+    "Dual Tone": "🌗",
+    "Shockwave": "📡",
+    "Typing Heat": "🌡️",
+    "Key Heatmap": "🗺️",
+    "Chameleon": "🦎",
+    "Center Burst": "💥",
+    "Morse Code": "📶"
 };
 const CUSTOM_EFFECT_ICON = "🎛️";
 
@@ -100,9 +101,10 @@ function applyStudioLists(data) {
 function getProfileIcon(name) {
     const n = (name || "").toLowerCase();
     const NEW_PRESET_ICONS = {
-        "coral reef": "🪸", "midnight lagoon": "🌙", "retro lava": "🫧", "night patrol": "🚓",
-        "cozy cabin": "🕯️", "pride parade": "🏳️‍🌈", "halley's comet": "☄️", "storm chaser": "⛈️",
-        "golden hour": "🌅", "vegas strip": "🎰", "yin & yang": "☯️", "toxic rave": "🧪",
+        "retro lava": "🫧", "night patrol": "🚓", "storm chaser": "⛈️", "golden hour": "🌅",
+        "vegas strip": "🎰", "yin & yang": "☯️", "mood ring": "💍", "big bang": "💥",
+        "omen signal": "📶", "royal velvet": "👑", "typewriter": "📝", "sonar ping": "📡",
+        "speed demon": "🏎️", "daylight": "🌤️",
     };
     if (NEW_PRESET_ICONS[n]) return NEW_PRESET_ICONS[n];
     if (n.includes("apex") || n.includes("vanguard")) return "🛡️";

@@ -8,6 +8,8 @@ import json
 import os
 from typing import Dict, List, Optional, Tuple
 
+from ..effects.engine import RETIRED_EFFECTS
+
 
 class Profile:
     def __init__(
@@ -106,13 +108,6 @@ DEFAULT_PRESETS: List[Profile] = [
         zone_colors=[(255, 0, 110), (0, 240, 255), (255, 220, 0), (140, 0, 255)],
     ),
     Profile(
-        name="Neon Tokyo",
-        effect="Prismatic Aurora",
-        speed=1.1,
-        brightness=1.0,
-        zone_colors=[(255, 0, 128), (128, 0, 255), (0, 255, 200), (255, 0, 80)],
-    ),
-    Profile(
         name="Abyssal Trench",
         effect="Plasma Pulse",
         speed=0.9,
@@ -155,13 +150,6 @@ DEFAULT_PRESETS: List[Profile] = [
         zone_colors=[(20, 0, 70), (90, 0, 180), (0, 180, 255), (130, 0, 255)],
     ),
     Profile(
-        name="Solar Corona",
-        effect="Solar Flare",
-        speed=1.1,
-        brightness=1.0,
-        zone_colors=[(255, 215, 0), (255, 255, 220), (255, 140, 0), (255, 80, 0)],
-    ),
-    Profile(
         name="Bioluminescence",
         effect="Breathing",
         speed=0.9,
@@ -176,13 +164,6 @@ DEFAULT_PRESETS: List[Profile] = [
         zone_colors=[(255, 200, 80), (0, 220, 230), (230, 180, 50), (80, 200, 255)],
     ),
     Profile(
-        name="Ghost Recon",
-        effect="Static",
-        speed=1.0,
-        brightness=1.0,
-        zone_colors=[(40, 255, 40), (10, 180, 30), (30, 210, 20), (60, 255, 50)],
-    ),
-    Profile(
         name="Hyperdrive Jump",
         effect="Binary Cascade",
         speed=1.5,
@@ -190,18 +171,40 @@ DEFAULT_PRESETS: List[Profile] = [
         zone_colors=[(255, 255, 255), (0, 230, 255), (0, 140, 255), (180, 100, 255)],
     ),
     Profile(
-        name="Blood Moon",
-        effect="Heartbeat",
-        speed=1.0,
-        brightness=1.0,
-        zone_colors=[(180, 0, 0), (255, 10, 20), (120, 0, 10), (220, 0, 0)],
-    ),
-    Profile(
         name="Chroma Symphony",
-        effect="Audio Pulse (Ambient)",
+        effect="Heartbeat",
         speed=1.2,
         brightness=1.0,
         zone_colors=[(255, 0, 90), (0, 210, 255), (160, 0, 255), (0, 255, 180)],
+    ),
+    # Keystroke presets: they react to what you type.
+    Profile(
+        name="Typewriter",
+        effect="Key Heatmap",
+        speed=1.0,
+        brightness=1.0,
+        zone_colors=[(255, 170, 60), (255, 140, 40), (255, 190, 90), (255, 120, 30)],
+    ),
+    Profile(
+        name="Sonar Ping",
+        effect="Shockwave",
+        speed=1.0,
+        brightness=1.0,
+        zone_colors=[(0, 255, 200), (0, 200, 255), (0, 150, 255), (0, 255, 140)],
+    ),
+    Profile(
+        name="Speed Demon",
+        effect="Typing Heat",
+        speed=1.0,
+        brightness=1.0,
+        zone_colors=[(255, 60, 0), (255, 140, 0), (255, 200, 0), (255, 30, 0)],
+    ),
+    Profile(
+        name="Daylight",
+        effect="Static",
+        speed=1.0,
+        brightness=0.9,
+        zone_colors=[(255, 236, 210), (255, 236, 210), (255, 236, 210), (255, 236, 210)],
     ),
     Profile(
         name="Stealth (Blackout)",
@@ -234,20 +237,10 @@ LEGACY_DUPLICATES = [
 # Extra presets that show off the Library effects. They live on the Library tab;
 # the Studio tab keeps the original 20 so its grid still fits without scrolling.
 LIBRARY_PRESETS: List[Profile] = [
-    Profile("Coral Reef", "Ocean Tide", 0.9, 1.0,
-            [(0, 150, 255), (0, 230, 200), (255, 110, 90), (0, 90, 200)]),
-    Profile("Midnight Lagoon", "Ocean Tide", 0.6, 0.85,
-            [(0, 40, 140), (0, 120, 200), (20, 200, 220), (60, 0, 160)]),
     Profile("Retro Lava", "Lava Lamp", 0.7, 1.0,
             [(255, 60, 0), (255, 0, 120), (255, 170, 0), (190, 0, 255)]),
     Profile("Night Patrol", "Police Lights", 1.0, 1.0,
             [(255, 0, 20), (255, 0, 20), (0, 60, 255), (0, 60, 255)]),
-    Profile("Cozy Cabin", "Candlelight", 0.8, 0.9,
-            [(255, 140, 30), (255, 110, 20), (255, 160, 60), (255, 90, 10)]),
-    Profile("Pride Parade", "Rainbow Chase", 1.2, 1.0,
-            [(255, 0, 0), (255, 200, 0), (0, 200, 80), (80, 0, 255)]),
-    Profile("Halley's Comet", "Comet Trail", 1.3, 1.0,
-            [(180, 240, 255), (0, 160, 255), (120, 60, 255), (255, 255, 255)]),
     Profile("Storm Chaser", "Thunderstorm", 1.0, 1.0,
             [(40, 50, 110), (70, 60, 140), (30, 40, 90), (90, 80, 170)]),
     Profile("Golden Hour", "Sunrise Drift", 0.8, 1.0,
@@ -256,12 +249,25 @@ LIBRARY_PRESETS: List[Profile] = [
             [(255, 0, 150), (0, 255, 220), (255, 230, 0), (140, 0, 255)]),
     Profile("Yin & Yang", "Dual Tone", 0.8, 1.0,
             [(255, 255, 255), (255, 255, 255), (80, 0, 255), (80, 0, 255)]),
-    Profile("Toxic Rave", "Dual Tone", 1.6, 1.0,
-            [(150, 255, 0), (150, 255, 0), (255, 0, 200), (255, 0, 200)]),
+    Profile("Mood Ring", "Chameleon", 1.0, 1.0,
+            [(255, 0, 120), (255, 140, 0), (0, 200, 255), (140, 0, 255)]),
+    Profile("Big Bang", "Center Burst", 1.0, 1.0,
+            [(255, 80, 0), (255, 255, 255), (255, 255, 255), (255, 80, 0)]),
+    Profile("OMEN Signal", "Morse Code", 1.0, 1.0,
+            [(255, 0, 30), (255, 0, 30), (255, 0, 30), (255, 0, 30)]),
+    Profile("Royal Velvet", "Plasma Pulse", 0.8, 1.0,
+            [(120, 0, 220), (255, 190, 40), (150, 0, 200), (255, 170, 30)]),
 ]
 
 BUILTIN_PRESET_NAMES = {p.name for p in DEFAULT_PRESETS}
 LIBRARY_PRESET_NAMES = {p.name for p in LIBRARY_PRESETS}
+
+# Presets removed because they looked like another preset under a different name
+# (or used an effect that was merged away). Their files are cleared at launch.
+RETIRED_PRESETS = [
+    "Neon Tokyo", "Solar Corona", "Blood Moon", "Ghost Recon",
+    "Coral Reef", "Midnight Lagoon", "Cozy Cabin", "Pride Parade", "Halley's Comet", "Toxic Rave",
+]
 
 
 class ProfileManager:
@@ -288,16 +294,37 @@ class ProfileManager:
                 except Exception:
                     pass
 
+        # 1b. Remove retired look-alike presets
+        for name in RETIRED_PRESETS:
+            fp = os.path.join(self.profiles_dir, f"{name}.json")
+            if os.path.exists(fp):
+                try:
+                    os.remove(fp)
+                except Exception:
+                    pass
+
         # 2. Write or update default presets
         for preset in DEFAULT_PRESETS + LIBRARY_PRESETS:
             fp = os.path.join(self.profiles_dir, f"{preset.name}.json")
             if not os.path.exists(fp):
                 self.save_profile(preset)
-            elif preset.name == "Apex Vanguard":
+            elif preset.name != "Apex Vanguard":
+                # A built-in still on a merged-away effect gets its current definition.
+                existing = self.load_profile(preset.name)
+                if existing and existing.effect in RETIRED_EFFECTS:
+                    self.save_profile(preset)
+            else:
                 # Ensure Apex Vanguard always runs its exclusive Apex Overdrive combo engine
                 existing = self.load_profile("Apex Vanguard")
                 if existing and (existing.effect != "Apex Overdrive" or existing.zone_colors != preset.zone_colors):
                     self.save_profile(preset)
+
+        # 3. Your own profiles on a merged-away effect move to the effect it was merged into.
+        for name in self.list_profiles():
+            prof = self.load_profile(name)
+            if prof and prof.effect in RETIRED_EFFECTS:
+                prof.effect = RETIRED_EFFECTS[prof.effect]
+                self.save_profile(prof)
 
     def list_profiles(self) -> List[str]:
         """Return names of all saved profiles sorted alphabetically."""

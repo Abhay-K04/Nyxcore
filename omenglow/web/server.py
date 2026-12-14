@@ -603,10 +603,8 @@ def start_server(port: int = 54321):
         engine.effect = EffectType.CUSTOM
         engine.custom_effect = custom
     else:
-        for e in EffectType:
-            if e.value == saved_effect:
-                engine.effect = e
-                break
+        # parse_effect_type also maps effects that were merged into another one.
+        engine.effect = parse_effect_type(saved_effect)
 
     # 3. Restore saved speed & brightness
     engine.speed = float(state_mgr.state.get("speed", 1.0))
