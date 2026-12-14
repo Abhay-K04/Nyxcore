@@ -151,6 +151,19 @@ class OmenKeyboardWidget {
         this.keyElements = new Map(); // code -> DOM element
         this.zoneKeyLists = [[], [], [], []];
 
+        // Smooth preview: colours glide from the shown frame to each new one over about
+        // one update interval, drawn with requestAnimationFrame, so slow or uneven
+        // updates (battery pacing, Light Studio mirroring) don't step visibly.
+        this._shown = this.zoneColors.map(c => c.slice());
+        this._from = this._shown.map(c => c.slice());
+        this._target = this._shown.map(c => c.slice());
+        this._tweenStart = 0;
+        this._tweenDur = 0;
+        this._lastUpdate = 0;
+        this._interval = 0;   // smoothed time between updates, ms
+        this._raf = 0;
+        this._applied = "";
+
         this.init();
     }
 
@@ -162,6 +175,7 @@ class OmenKeyboardWidget {
         chassis.className = "keyboard-chassis";
         // Visual preview: the zone buttons above it are the accessible way to pick zones.
         chassis.setAttribute("aria-hidden", "true");
+        this.chassis = chassis;
 
         // Ambient Underglow Surface Glow Behind Chassis
         this.underglowLayer = document.createElement("div");
@@ -292,7 +306,7 @@ class OmenKeyboardWidget {
 
         // Setup live keyboard typing detection
         this.setupPhysicalTypingListeners();
-        this.updateLighting(this.zoneColors);
+        this._apply(this._shown);
     }
 
     handleKeyClick(zone) {
@@ -315,32 +329,46 @@ class OmenKeyboardWidget {
     updateLighting(colors) {
         if (!colors || colors.length < 4) return;
         this.zoneColors = colors;
+        const now = performance.now();
+        const gap = now - this._lastUpdate;
+        this._lastUpdate = now;
+        // Track the stream's rhythm; a long pause means a one-off change (profile, colour pick).
+        if (gap < 600) this._interval = this._interval ? this._interval * 0.8 + gap * 0.2 : gap;
+        const dur = gap >= 600 ? 220 : Math.min(320, Math.max(16, this._interval * 1.15));
 
-        // Update each zone's keycaps with glowing underglow and translucent skirt border
+        this._from = this._shown.map(c => c.slice());
+        this._target = [0, 1, 2, 3].map(z => colors[z].map(v => Math.max(0, Math.min(255, +v || 0))));
+        this._tweenStart = now;
+        this._tweenDur = dur;
+        if (!this._raf) this._raf = requestAnimationFrame(t => this._tick(t));
+    }
+
+    _tick(t) {
+        this._raf = 0;
+        const p = this._tweenDur > 0 ? Math.min(1, (t - this._tweenStart) / this._tweenDur) : 1;
+        const e = p * p * (3 - 2 * p);   // smoothstep
         for (let z = 0; z < 4; z++) {
-            const [r, g, b] = colors[z];
-            const rgbStr = `${r}, ${g}, ${b}`;
-            const glowColor = `rgba(${rgbStr}, 0.85)`;
-            const underglowColor = `rgba(${rgbStr}, 0.28)`;
-
-            this.zoneKeyLists[z].forEach(key => {
-                key.style.setProperty("--zone-color", `rgb(${rgbStr})`);
-                key.style.setProperty("--zone-glow", glowColor);
-                key.style.setProperty("--zone-underglow", underglowColor);
-            });
+            for (let k = 0; k < 3; k++) {
+                this._shown[z][k] = this._from[z][k] + (this._target[z][k] - this._from[z][k]) * e;
+            }
         }
+        this._apply(this._shown);
+        // Keep drawing only while a glide is in progress: no work once the colours settle.
+        if (p < 1) this._raf = requestAnimationFrame(tt => this._tick(tt));
+    }
 
-        // Update ambient reflection beneath chassis
-        const c0 = `rgb(${colors[0][0]}, ${colors[0][1]}, ${colors[0][2]})`;
-        const c1 = `rgb(${colors[1][0]}, ${colors[1][1]}, ${colors[1][2]})`;
-        const c2 = `rgb(${colors[2][0]}, ${colors[2][1]}, ${colors[2][2]})`;
-        const c3 = `rgb(${colors[3][0]}, ${colors[3][1]}, ${colors[3][2]})`;
-
-        this.underglowLayer.style.background = `linear-gradient(90deg, 
-            ${c0} 0%, 
-            ${c1} 33%, 
-            ${c2} 66%, 
-            ${c3} 100%)`;
+    /** Write the colours as a dozen CSS variables on the chassis; every keycap reads its zone's. */
+    _apply(colors) {
+        const rgb = colors.map(c => c.map(v => Math.round(v)).join(", "));
+        const key = rgb.join("|");
+        if (key === this._applied || !this.chassis) return;
+        this._applied = key;
+        const st = this.chassis.style;
+        for (let z = 0; z < 4; z++) {
+            st.setProperty(`--z${z}`, `rgb(${rgb[z]})`);
+            st.setProperty(`--z${z}-glow`, `rgba(${rgb[z]}, 0.85)`);
+            st.setProperty(`--z${z}-under`, `rgba(${rgb[z]}, 0.28)`);
+        }
     }
 
     setupPhysicalTypingListeners() {

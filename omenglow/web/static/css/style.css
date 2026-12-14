@@ -521,11 +521,21 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bo
     left: 0;
     right: 0;
     bottom: 0;
-    opacity: 0.18;
-    filter: blur(36px);
+    opacity: 0.22;
     pointer-events: none;
-    transition: background 0.2s ease-out;
+    /* Soft glow from radial gradients: cheap to repaint every frame, unlike a large blur filter. */
+    background:
+        radial-gradient(ellipse 34% 90% at 12% 55%, var(--z0, #FF0050), transparent 70%),
+        radial-gradient(ellipse 30% 90% at 38% 55%, var(--z1, #00C8FF), transparent 70%),
+        radial-gradient(ellipse 30% 90% at 62% 55%, var(--z2, #8C00FF), transparent 70%),
+        radial-gradient(ellipse 34% 90% at 88% 55%, var(--z3, #00FFAA), transparent 70%);
 }
+
+/* Each keycap takes its zone's live colour from the chassis (set from keyboard.js). */
+.keycap.zone-0 { --zone-color: var(--z0, #FF0050); --zone-glow: var(--z0-glow, rgba(255, 0, 80, 0.85)); --zone-underglow: var(--z0-under, rgba(255, 0, 80, 0.28)); }
+.keycap.zone-1 { --zone-color: var(--z1, #00C8FF); --zone-glow: var(--z1-glow, rgba(0, 200, 255, 0.85)); --zone-underglow: var(--z1-under, rgba(0, 200, 255, 0.28)); }
+.keycap.zone-2 { --zone-color: var(--z2, #8C00FF); --zone-glow: var(--z2-glow, rgba(140, 0, 255, 0.85)); --zone-underglow: var(--z2-under, rgba(140, 0, 255, 0.28)); }
+.keycap.zone-3 { --zone-color: var(--z3, #00FFAA); --zone-glow: var(--z3-glow, rgba(0, 255, 170, 0.85)); --zone-underglow: var(--z3-under, rgba(0, 255, 170, 0.28)); }
 
 /* HP OMEN Speaker Grille Mesh (Above Keys) */
 .chassis-speaker-grille {
