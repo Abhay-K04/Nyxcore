@@ -204,6 +204,21 @@ def get_status():
     })
 
 
+@app.route("/api/perf")
+def get_perf():
+    """Power source, current pacing and hardware write statistics (for tuning and debugging)."""
+    p = engine.pacing
+    power = engine._power.get()
+    return jsonify({
+        "power": {"on_ac": power.on_ac, "battery_saver": power.battery_saver,
+                  "battery_percent": power.battery_percent},
+        "pacing": {"mode": p.name, "anim_fps": p.anim_fps, "transition_fps": p.transition_fps,
+                   "transition_ms": int(p.transition_s * 1000), "key_poll_ms": round(p.key_poll_s * 1000, 1),
+                   "min_delta": p.min_delta, "preview_fps": p.ui_fps},
+        "stats": {k: (round(v, 3) if isinstance(v, float) else v) for k, v in engine.stats.items()},
+    })
+
+
 @app.route("/api/settings/autostart", methods=["GET", "POST"])
 def api_autostart():
     if request.method == "POST":

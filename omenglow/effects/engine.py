@@ -10,19 +10,24 @@ import ctypes
 from enum import Enum
 import math
 import random
+import sys
 import threading
 import time
 from typing import Callable, Dict, List, Optional, Tuple
 
+from ..hardware.power import PowerMonitor, PowerStatus
 from ..hardware.shared_memory import SharedMemoryLighting
 
-# Enable 1ms Windows multimedia timer resolution to eliminate frame-time jitter
-winmm = ctypes.windll.winmm
-try:
-    winmm.timeBeginPeriod(1)
-    atexit.register(lambda: winmm.timeEndPeriod(1))
-except Exception:
-    pass
+# Python 3.11+ sleeps on a high-resolution waitable timer on Windows, so frame pacing
+# is precise without raising the system timer resolution (which keeps the CPU waking
+# up 1000 times a second and costs battery). Older Pythons still need timeBeginPeriod.
+if sys.version_info < (3, 11):
+    winmm = ctypes.windll.winmm
+    try:
+        winmm.timeBeginPeriod(1)
+        atexit.register(lambda: winmm.timeEndPeriod(1))
+    except Exception:
+        pass
 
 user32 = ctypes.windll.user32
 user32.GetAsyncKeyState.argtypes = [ctypes.c_int]
@@ -154,6 +159,45 @@ def interpolate_rgb(c1: Tuple[int, int, int], c2: Tuple[int, int, int], t: float
     )
 
 
+class PacingProfile:
+    """How hard the animation loop works for one power state."""
+
+    def __init__(self, name: str, anim_fps: int, transition_fps: int, transition_s: float,
+                 key_poll_s: float, min_delta: int, ui_fps: int):
+        self.name = name
+        self.anim_fps = anim_fps            # frames/s while an effect is animating
+        self.transition_fps = transition_fps  # frames/s during a colour/effect crossfade
+        self.transition_s = transition_s    # crossfade length
+        self.key_poll_s = key_poll_s        # keyboard polling interval for reactive effects
+        self.min_delta = min_delta          # skip hardware writes that change no channel by more than this
+        self.ui_fps = ui_fps                # cap on live preview frames sent to the window
+
+
+# Plugged in: as smooth and quick as the keyboard helper can take.
+PACING_AC = PacingProfile("ac", anim_fps=60, transition_fps=60, transition_s=0.22,
+                          key_poll_s=0.008, min_delta=0, ui_fps=60)
+# On battery: still smooth, but fewer wake-ups and no invisible writes.
+PACING_BATTERY = PacingProfile("battery", anim_fps=24, transition_fps=40, transition_s=0.18,
+                               key_poll_s=0.016, min_delta=2, ui_fps=20)
+# Windows Battery Saver is on: lowest cost that still looks animated.
+PACING_SAVER = PacingProfile("saver", anim_fps=15, transition_fps=30, transition_s=0.15,
+                             key_poll_s=0.025, min_delta=3, ui_fps=12)
+
+# Effects that read the keyboard. The key thread polls only while one of these runs.
+KEY_DRIVEN_EFFECTS = (EffectType.REACTIVE, EffectType.APEX_OVERDRIVE)
+# Effects that are dark/still until a key is pressed: the loop idles once their frame stops changing.
+EVENT_DRIVEN_EFFECTS = (EffectType.REACTIVE,)
+
+# Static colours are re-sent this often so the helper never drifts from them.
+KEEPALIVE_S = 0.6
+
+
+def pacing_for(status: PowerStatus) -> PacingProfile:
+    if status.on_ac:
+        return PACING_AC
+    return PACING_SAVER if status.battery_saver else PACING_BATTERY
+
+
 # Mapping of Windows Virtual Key (VK) codes to HP 4-Zone Hardware Architecture:
 #   Zone 0: WASD Only (W, A, S, D)
 #   Zone 1: Left Section non-WASD (Esc, F1-F4, `~, 1-4, Tab, Q, E, Caps, LShift, Z-C, LCtrl, LWin, LAlt)
@@ -236,24 +280,35 @@ class AnimationEngine:
         self._thread: Optional[threading.Thread] = None
         self._key_thread: Optional[threading.Thread] = None
         self._lock = threading.RLock()
+        # Set whenever something visible changes, so an idle loop reacts at once
+        self._wake = threading.Event()
+
+        # Power-aware pacing (AC / battery / Battery Saver), re-read every few seconds
+        self._power = PowerMonitor()
+        self.pacing: PacingProfile = pacing_for(self._power.get())
 
         # Engine settings
-        self.effect: EffectType = EffectType.STATIC
-        self.speed: float = 1.0  # Multiplier 0.1 - 5.0
-        self.brightness: float = 1.0  # 0.0 - 1.0
+        self._effect: EffectType = EffectType.STATIC
+        self._speed: float = 1.0  # Multiplier 0.1 - 5.0
+        self._brightness: float = 1.0  # 0.0 - 1.0
         self.zone_colors: List[Tuple[int, int, int]] = [
             (255, 0, 80),   # Zone 0: Left / WASD (Neon Red/Pink)
             (0, 200, 255),  # Zone 1: Mid-Left (Cyan)
             (140, 0, 255),  # Zone 2: Mid-Right (Purple)
             (0, 255, 170),  # Zone 3: Right (Mint)
         ]
-        self.fps: int = 30  # High-rate physical sync calibrated to 30 Hz / 33 ms EC hardware
+        # Live preview pacing and write statistics
+        self._last_ui_frame: Optional[List[Tuple[int, int, int]]] = None
+        self._last_ui_time: float = 0.0
+        self._frame_dt: float = 1.0 / 30
+        self.stats = {"frames": 0, "writes": 0, "skipped": 0, "dropped": 0,
+                      "write_ms_avg": 0.0, "write_ms_max": 0.0}
 
         # Transition Smoothing State
         self._last_rendered_frame: List[Tuple[int, int, int]] = [c for c in self.zone_colors]
         self._transition_start_frame: List[Tuple[int, int, int]] = [c for c in self.zone_colors]
         self._transition_start_time: float = 0.0
-        self._transition_duration: float = 0.35  # 350ms Hermite smoothstep transition
+        self._transition_duration: float = self.pacing.transition_s  # Hermite smoothstep crossfade
 
         # Effect internal states
         self._zone_press_times: List[float] = [0.0, 0.0, 0.0, 0.0]
@@ -272,6 +327,39 @@ class AnimationEngine:
 
         # Definition of the active custom effect: {"name", "pattern", "colors": [(r, g, b), ...]}
         self.custom_effect: Optional[dict] = None
+
+    # Settings that callers assign directly; each one wakes the loop so it shows at once.
+    @property
+    def effect(self) -> EffectType:
+        return self._effect
+
+    @effect.setter
+    def effect(self, value: EffectType):
+        self._effect = value
+        self._wake.set()
+
+    @property
+    def speed(self) -> float:
+        return self._speed
+
+    @speed.setter
+    def speed(self, value: float):
+        self._speed = value
+        self._wake.set()
+
+    @property
+    def brightness(self) -> float:
+        return self._brightness
+
+    @brightness.setter
+    def brightness(self, value: float):
+        self._brightness = value
+        self._wake.set()
+
+    @property
+    def fps(self) -> int:
+        """Current animation frame rate (depends on the power source)."""
+        return self.pacing.anim_fps
 
     @property
     def effect_name(self) -> str:
@@ -294,7 +382,9 @@ class AnimationEngine:
                 self._transition_start_frame = [c for c in self._last_rendered_frame]
             else:
                 self._transition_start_frame = [c for c in self.zone_colors]
+            self._transition_duration = self.pacing.transition_s
             self._transition_start_time = time.perf_counter()
+        self._wake.set()
 
     def set_effect(self, effect: EffectType):
         """Switch effect mode with smooth transition cross-fade."""
@@ -340,6 +430,7 @@ class AnimationEngine:
     def stop(self):
         """Stop the animation loop and key listener thread."""
         self._active = False
+        self._wake.set()
         if self._thread and self._thread.is_alive():
             self._thread.join(timeout=1.0)
         self._thread = None
@@ -350,6 +441,7 @@ class AnimationEngine:
     def pause(self):
         """Temporarily pause hardware writes (e.g. when handed over to OLS)."""
         self._paused = True
+        self._wake.set()
 
     def resume(self):
         """Resume hardware writes."""
@@ -362,7 +454,7 @@ class AnimationEngine:
         ensuring keys illuminate strictly their own zone with zero cross-zone bleed.
         """
         while self._active:
-            if self._paused or self.effect not in (EffectType.REACTIVE, EffectType.APEX_OVERDRIVE):
+            if self._paused or self.effect not in KEY_DRIVEN_EFFECTS:
                 time.sleep(0.04)
                 continue
             now = time.perf_counter()
@@ -377,7 +469,9 @@ class AnimationEngine:
                         self._transition_start_time = 0.0
                         if self.effect == EffectType.APEX_OVERDRIVE:
                             self._overdrive_heat = min(1.0, self._overdrive_heat + 0.18)
-            time.sleep(0.008)  # 125 Hz polling (~8ms)
+                        self._wake.set()
+            # 125 Hz on AC, slower on battery (still well under a frame of lag)
+            time.sleep(self.pacing.key_poll_s)
 
     def trigger_key_press(self, zone: int):
         """Trigger an immediate reactive illumination for the specified zone (0-3)."""
@@ -389,52 +483,95 @@ class AnimationEngine:
             self._transition_start_time = 0.0
             if self.effect == EffectType.APEX_OVERDRIVE:
                 self._overdrive_heat = min(1.0, self._overdrive_heat + 0.25)
+            self._wake.set()
+
+    def _is_transitioning(self, now: float) -> bool:
+        return self._transition_start_time > 0 and (now - self._transition_start_time) < self._transition_duration
+
+    def _refresh_pacing(self):
+        pacing = pacing_for(self._power.get())
+        if pacing is not self.pacing:
+            self.pacing = pacing
+
+    def _write(self, colors: List[Tuple[int, int, int]]):
+        t0 = time.perf_counter()
+        result = self._shm.write_colors(colors, min_delta=self.pacing.min_delta, keepalive_s=KEEPALIVE_S)
+        st = self.stats
+        st["frames"] += 1
+        if self._shm.last_skipped:
+            st["skipped"] += 1
+            return
+        if not result:
+            st["dropped"] += 1
+            return
+        ms = (time.perf_counter() - t0) * 1000.0
+        st["writes"] += 1
+        st["write_ms_avg"] += (ms - st["write_ms_avg"]) * 0.05
+        st["write_ms_max"] = max(st["write_ms_max"] * 0.999, ms)
+
+    def _push_ui(self, colors: List[Tuple[int, int, int]], now: float):
+        """Send a frame to the window preview, only when it changed and within the preview frame cap."""
+        if not self._on_frame or colors == self._last_ui_frame:
+            return
+        if now - self._last_ui_time < 1.0 / self.pacing.ui_fps:
+            return  # a later frame (or the idle wake-up) delivers the newest colours
+        self._last_ui_frame = colors
+        self._last_ui_time = now
+        try:
+            self._on_frame(colors)
+        except Exception:
+            pass
 
     def _run_loop(self):
         start_time = time.perf_counter()
-        interval = 1.0 / self.fps
+        last_frame = start_time
+        prev_colors: Optional[List[Tuple[int, int, int]]] = None
 
         while self._active:
             loop_start = time.perf_counter()
             elapsed = loop_start - start_time
+            self._frame_dt = max(0.001, min(0.1, loop_start - last_frame))
+            last_frame = loop_start
+            self._refresh_pacing()
+            self._wake.clear()
 
             if not self._paused:
                 with self._lock:
                     colors = self._compute_frame(elapsed)
-
-                # Write directly to hardware shared memory (deduplication skips redundant writes)
-                self._shm.write_colors(colors)
-
-                # UI preview callback
-                if self._on_frame:
-                    try:
-                        self._on_frame(colors)
-                    except Exception:
-                        pass
+                self._write(colors)
+                self._push_ui(colors, loop_start)
+                unchanged = colors == prev_colors
+                prev_colors = colors
             else:
-                # OLS in control: read live colors written by OLS and push to UI preview
+                # OLS in control: mirror its colours into the preview a few times a second
                 ols_colors = self._shm.read_current_colors()
-                if ols_colors and self._on_frame:
-                    try:
-                        self._on_frame(ols_colors)
-                    except Exception:
-                        pass
+                if ols_colors:
+                    self._push_ui(ols_colors, loop_start)
+                self._wake.wait(0.25)
+                continue
 
-            # Deep Power Optimization:
-            # If in Static mode and not in active cross-fade transition, throttle sleep to 100ms
-            # to keep CPU at ~0.0% and allow deep processor C-states.
-            is_transitioning = (self._transition_start_time > 0 and 
-                                (time.perf_counter() - self._transition_start_time) < self._transition_duration)
-            if self.effect == EffectType.STATIC and not is_transitioning:
-                time.sleep(0.10)
-            else:
-                work_duration = time.perf_counter() - loop_start
-                sleep_time = interval - work_duration
-                if sleep_time > 0.002:
-                    time.sleep(sleep_time - 0.001)
-                # Precision micro-wait to ensure zero timing jitter
-                while (time.perf_counter() - loop_start) < interval:
-                    time.sleep(0)
+            now = time.perf_counter()
+            transitioning = self._is_transitioning(now)
+            idle = not transitioning and (
+                self.effect == EffectType.STATIC
+                or (self.effect in EVENT_DRIVEN_EFFECTS and unchanged))
+            if idle:
+                # Nothing is moving: sleep until something changes or the keepalive is due.
+                # Uses no CPU in between, so the processor can stay in deep idle states.
+                # If the preview is still behind (frame cap), catch it up sooner.
+                ui_behind = self._on_frame is not None and colors != self._last_ui_frame
+                self._wake.wait(1.0 / self.pacing.ui_fps if ui_behind else KEEPALIVE_S / 2)
+                continue
+
+            fps = self.pacing.transition_fps if transitioning else self.pacing.anim_fps
+            delay = (1.0 / fps) - (now - loop_start)
+            if delay > 0:
+                # High-resolution sleep (Python 3.11+); no busy-wait spinning.
+                time.sleep(delay)
+
+    def _ease(self, per_frame_at_30fps: float) -> float:
+        """Convert a per-frame smoothing factor tuned at 30 fps into one for the current frame time."""
+        return 1.0 - (1.0 - per_frame_at_30fps) ** (self._frame_dt * 30.0)
 
     def _compute_frame(self, t: float) -> List[Tuple[int, int, int]]:
         """Calculate RGB for all 4 zones at time t with Hermite cross-fade smoothing."""
@@ -582,7 +719,7 @@ class AnimationEngine:
 
             frames = []
             for i in range(4):
-                self._star_intensities[i] += (self._star_targets[i] - self._star_intensities[i]) * 0.16
+                self._star_intensities[i] += (self._star_targets[i] - self._star_intensities[i]) * self._ease(0.16)
                 lvl = max(0.08, min(1.0, self._star_intensities[i]))
                 base_r, base_g, base_b = self.zone_colors[i]
                 glint = max(0.0, (lvl - 0.7) / 0.3)
@@ -851,7 +988,7 @@ class AnimationEngine:
 
         elif self.effect == EffectType.NEON_SIGN:
             now = time.perf_counter()
-            if random.random() < 0.02 * max(0.3, self.speed):
+            if random.random() < 0.02 * max(0.3, self.speed) * self._frame_dt * 30.0:
                 z = random.randint(0, 3)
                 self._neon_off_until[z] = now + random.uniform(0.04, 0.12)
             frames = []
@@ -926,7 +1063,7 @@ class AnimationEngine:
                 self._star_targets[z] = random.choice([0.2, 0.9, 1.0])
             out = []
             for i in range(4):
-                self._star_intensities[i] += (self._star_targets[i] - self._star_intensities[i]) * 0.16
+                self._star_intensities[i] += (self._star_targets[i] - self._star_intensities[i]) * self._ease(0.16)
                 if self._star_targets[i] > 0.5 and self._star_intensities[i] > 0.8:
                     self._star_targets[i] = 0.15
                 out.append(scale(colors[i % n], max(0.08, min(1.0, self._star_intensities[i]))))
