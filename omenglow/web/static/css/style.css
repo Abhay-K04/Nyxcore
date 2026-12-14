@@ -152,13 +152,25 @@ ul { list-style: none; }
     line-height: 1.15;
 }
 
-/* NYXCORE wordmark: wide italic caps, chrome "NYX" and neon "CORE". */
+/* NYXCORE wordmark: cybernetic Orbitron caps, chrome "NYX" and neon "CORE".
+   Fonts are bundled (SIL OFL, see static/fonts) so the offline laptop renders them. */
+@font-face {
+    font-family: "Orbitron";
+    src: url("../fonts/orbitron-latin-900-normal.woff2") format("woff2");
+    font-weight: 900;
+    font-display: block;
+}
+@font-face {
+    font-family: "Oxanium";
+    src: url("../fonts/oxanium-latin-600-normal.woff2") format("woff2");
+    font-weight: 600;
+    font-display: block;
+}
 .brand-name {
-    font-family: var(--font-display);
-    font-size: 16px;
-    font-weight: 800;
-    font-style: italic;
-    letter-spacing: 0.12em;
+    font-family: "Orbitron", var(--font-display);
+    font-size: 17px;
+    font-weight: 900;
+    letter-spacing: 0.14em;
     white-space: nowrap;
     padding-right: 3px;
     background: linear-gradient(180deg, #FFFFFF 0%, #AEB6C6 50%, #6B7386 53%, #E3E7EF 100%);
@@ -168,7 +180,7 @@ ul { list-style: none; }
 }
 
 .brand-name strong {
-    font-weight: 800;
+    font-weight: 900;
     background: linear-gradient(90deg, #00F0FF, #8B5CFF 55%, #FF2E7E);
     -webkit-background-clip: text;
     background-clip: text;
@@ -176,9 +188,10 @@ ul { list-style: none; }
 }
 
 .brand-sub {
-    font-size: 9.5px;
+    font-family: "Oxanium", var(--font-display);
+    font-size: 10px;
     font-weight: 600;
-    letter-spacing: 0.22em;
+    letter-spacing: 0.26em;
     text-transform: uppercase;
     color: var(--text-3);
     white-space: nowrap;
