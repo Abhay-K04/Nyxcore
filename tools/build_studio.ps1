@@ -10,4 +10,8 @@ $out = Join-Path $root "build\studio"
 if (Test-Path $out) { Remove-Item -Recurse -Force $out }
 dotnet publish $proj -c $Configuration -r win-x64 -p:Platform=x64 -o $out
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+# WinUI ships its own strings in ~85 language folders (xx-YY\*.mui). The Studio is English only,
+# so keep en-us (also the fallback Windows uses when a language is missing) and drop the rest.
+Get-ChildItem $out -Directory | Where-Object { $_.Name -match '^[a-z]{2,3}(-[A-Za-z]+)+$' -and $_.Name -ne 'en-us' } |
+    Remove-Item -Recurse -Force
 Write-Host "Built $out\NyxcoreStudio.exe"

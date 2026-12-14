@@ -31,6 +31,12 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- The Windows SDK projection is huge and the Studio calls only a sliver of it: precompiling it
+         roughly doubles its size for no measurable startup gain. The rest stays ReadyToRun. -->
+    <PublishReadyToRunExclude Include="Microsoft.Windows.SDK.NET.dll" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Content Include="Assets\**\*.*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
