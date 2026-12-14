@@ -90,8 +90,10 @@ def enforce_local_access():
         return jsonify({"error": "Forbidden origin"}), 403
 
     if request.path.startswith("/api/"):
-        # EventSource can't set headers, so the SSE stream also accepts ?token=.
-        supplied = request.headers.get(TOKEN_HEADER) or request.args.get("token") or ""
+        supplied = request.headers.get(TOKEN_HEADER) or ""
+        # EventSource can't set headers, so only the SSE stream also accepts ?token=.
+        if not supplied and request.path == "/api/stream":
+            supplied = request.args.get("token") or ""
         if not hmac.compare_digest(supplied.encode(), API_TOKEN.encode()):
             return jsonify({"error": "Unauthorized"}), 401
     return None
