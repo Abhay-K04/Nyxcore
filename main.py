@@ -229,6 +229,30 @@ def request_running_quit(timeout: float = 20.0) -> bool:
     return True
 
 
+def _engine_is_running() -> bool:
+    """True if a NYXCORE engine is running (its quit event exists)."""
+    try:
+        kernel32 = ctypes.windll.kernel32
+        kernel32.OpenEventW.restype = ctypes.c_void_p
+        h = kernel32.OpenEventW(0x00100000, False, ENGINE_QUIT_EVENT)  # SYNCHRONIZE
+        if not h:
+            return False
+        kernel32.CloseHandle(ctypes.c_void_p(h))
+        return True
+    except Exception:
+        return False
+
+
+def _running_owner_name(handover) -> str:
+    """Who drives the keyboard. A fresh OlsHandoverManager only knows its own default,
+    so while the engine runs report the owner it saved; otherwise nobody but OLS can."""
+    if not _engine_is_running():
+        return "OMEN Light Studio" if handover.is_ols_running() else "None (NYXCORE is not running)"
+    from nyxcore.state import StateManager
+    owner = str(StateManager().state.get("owner", "NYXCORE"))
+    return "OMEN Light Studio" if owner == "OMEN Light Studio" else "NYXCORE"
+
+
 def run_cli_status():
     handover = OlsHandoverManager()
     shm = SharedMemoryLighting()
@@ -237,7 +261,7 @@ def run_cli_status():
     print("=" * 45)
     print(f"  OLS Running:      {handover.is_ols_running()} (PID: {handover.get_ols_pid()})")
     print(f"  OLS Helper:       {handover.is_helper_running()}")
-    print(f"  Control Owner:    {handover.current_owner.value}")
+    print(f"  Control Owner:    {_running_owner_name(handover)}")
 
     colors = shm.read_current_colors()
     if colors:
