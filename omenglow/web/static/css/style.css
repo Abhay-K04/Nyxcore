@@ -863,7 +863,9 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bo
     overflow-y: auto;
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
-    grid-auto-rows: minmax(84px, 1fr);
+    /* All 14 effects always fit in two rows: the cards shrink instead of scrolling. */
+    grid-template-rows: repeat(2, minmax(56px, 1fr));
+    overflow: hidden;
     gap: 8px;
     padding: 3px;
     margin: -3px;
@@ -874,12 +876,13 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bo
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 8px;
-    padding: 10px 6px;
+    gap: clamp(4px, 1vh, 8px);
+    padding: 6px;
     border-radius: var(--radius);
     background: var(--surface-2);
     border: 1px solid var(--border);
     text-align: center;
+    overflow: hidden;
     min-width: 0;
     transition: background-color 0.15s, border-color 0.15s, box-shadow 0.15s, transform 0.15s;
 }
@@ -893,7 +896,7 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bo
 .effect-tile.is-exclusive .effect-name { color: var(--gold); }
 
 .effect-icon {
-    font-size: clamp(22px, 1.8vw, 32px);
+    font-size: clamp(18px, min(1.8vw, 3vh), 32px);
     line-height: 1;
     transition: transform 0.2s;
 }
@@ -901,11 +904,15 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bo
 
 .effect-name {
     max-width: 100%;
-    font-size: 12px;
+    font-size: clamp(10.5px, 0.8vw, 12.5px);
     font-weight: 600;
-    line-height: 1.2;
+    line-height: 1.15;
     color: var(--text);
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
 }
 
 .sliders {
@@ -1267,7 +1274,7 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bo
     .app { height: auto; min-height: 100vh; }
     .workspace { grid-template-columns: minmax(0, 1fr); }
     .effects-grid, .profiles-grid { overflow: visible; }
-    .effects-grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
+    .effects-grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); grid-template-rows: none; grid-auto-rows: 84px; }
     .profiles-card { min-height: 0; }
     .color-body { grid-template-columns: 150px minmax(0, 1fr); }
 }
@@ -1280,9 +1287,35 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bo
 }
 
 /* Short windows: let the whole page scroll rather than squash the cards. */
-@media (max-height: 760px) and (min-width: 1001px) {
+@media (max-height: 620px) and (min-width: 1001px) {
     .app { height: auto; min-height: 100vh; }
     .effects-grid, .profiles-grid { overflow: visible; }
+}
+
+@media (max-height: 900px) and (min-width: 1001px) {
+    .keycap { height: 34px; }
+    .key-row.row-0 .keycap { height: 22px; }
+    .chassis-palmrest { margin-top: 4px; padding-top: 4px; min-height: 28px; }
+    .card { padding: 14px 16px; }
+    .card-head { margin-bottom: 10px; }
+    .workspace { padding: 12px 16px 14px; gap: 12px; }
+    .col { gap: 12px; }
+    .sliders { margin-top: 10px; padding-top: 10px; }
+}
+
+@media (max-height: 760px) and (min-width: 1001px) {
+    .keycap { height: 29px; }
+    .key-row.row-0 .keycap { height: 19px; }
+    .key-label { font-size: 9px; }
+    .chassis-speaker-grille { display: none; }
+    .chassis-palmrest { min-height: 22px; }
+    .palmrest-touchpad { height: 20px; }
+    .profiles-card { min-height: 150px; }
+    .effects-card { min-height: 180px; }
+    .color-body { grid-template-columns: 112px minmax(0, 1fr); }
+    .subhead { margin: 10px 0 6px; }
+    .palette-chip { padding: 6px 8px; gap: 4px; }
+    .button-row { margin-top: 10px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
