@@ -1,7 +1,9 @@
-# OmenFLUX — 4-Zone RGB Lighting Controller
+# NYXCORE — RGB Command Center
+
+*Formerly OmenFLUX.* A 4-zone RGB lighting controller for HP OMEN 16 laptops.
 
 <p align="center">
-  <img src="docs/images/omenflux_logo.png" alt="OmenFLUX Logo" width="100">
+  <img src="docs/images/nyxcore_logo.png" alt="NYXCORE logo" width="100">
 </p>
 
 <p align="center">
@@ -21,7 +23,7 @@
 ## App Interface Preview
 
 <p align="center">
-  <img src="docs/images/omenflux_studio_ui.png" alt="OmenFLUX Desktop Studio Interface" width="900">
+  <img src="docs/images/nyxcore_studio_ui.png" alt="NYXCORE Desktop Studio Interface" width="900">
 </p>
 
 ### Physical 4-Zone Hardware Illumination
@@ -50,7 +52,7 @@
 
 Official gaming hub software suites often consume over **1 GB of system RAM** across dozens of telemetry and background services just to control keyboard lighting.
 
-**OmenFLUX** was created as an ultra-lightweight alternative (~15 MB RAM) that interacts directly with low-level Win32 Shared Memory buffers (`FourZoneLightingData`) and the ACPI WMI BIOS. It is designed to **coexist seamlessly** with official manufacturer background services without conflicts, service crashes, or restarts.
+**NYXCORE** was created as an ultra-lightweight alternative (~15 MB RAM) that interacts directly with low-level Win32 Shared Memory buffers (`FourZoneLightingData`) and the ACPI WMI BIOS. It is designed to **coexist seamlessly** with official manufacturer background services without conflicts, service crashes, or restarts.
 
 ---
 
@@ -62,20 +64,20 @@ No Python installation required.
 
 1. **Download**:
    - Clone or download this repository.
-   - The compiled standalone executable is located in `dist\OmenFLUX.exe`.
+   - The compiled standalone executable is located in `dist\NYXCORE.exe`.
 2. **Setup Desktop & Start Menu Shortcuts**:
    - Run the included shortcut utility to create clean Windows Desktop and Start Menu entries:
      ```powershell
      py -3.11 setup_shortcuts.py
      ```
-   - Alternatively, right-click `dist\OmenFLUX.exe` and select **Pin to Taskbar** or **Create Shortcut**.
+   - Alternatively, right-click `dist\NYXCORE.exe` and select **Pin to Taskbar** or **Create Shortcut**.
 3. **Launch**:
-   - Double-click `OmenFLUX.exe` (or the desktop shortcut).
-   - OmenFLUX automatically discovers the running background helper service, takes ownership, and presents the studio UI.
+   - Double-click `NYXCORE.exe` (or the desktop shortcut).
+   - NYXCORE automatically discovers the running background helper service, takes ownership, and presents the studio UI.
 4. **Startup & Background Controls**:
    - Click **[ 🗕 BACKGROUND ]** in the header to minimize to the Windows System Tray.
    - Click **[ 🚀 STARTUP: ON ]** to enable or disable automatic launch on Windows boot.
-   - Click **[ ✖ EXIT ]** to close OmenFLUX and automatically hand lighting control back to default system services.
+   - Click **[ ✖ EXIT ]** to close NYXCORE and automatically hand lighting control back to default system services.
 
 ---
 
@@ -94,7 +96,7 @@ cd OmenFLUX
 # 2. Install dependencies
 py -3.11 -m pip install -r requirements.txt
 
-# 3. Launch OmenFLUX Studio
+# 3. Launch NYXCORE Studio
 py -3.11 main.py
 
 # Or launch directly in silent System Tray background mode
@@ -105,7 +107,7 @@ py -3.11 main.py --background
 
 ## Key Features
 
-- **Coexistence Mode**: One-click handover between OmenFLUX and manufacturer lighting services with zero process crashes.
+- **Coexistence Mode**: One-click handover between NYXCORE and manufacturer lighting services with zero process crashes.
 - **30 Procedural Lighting Effects**: Smooth animation routines including wave sweeps, breathing, cardiac pulses, plasma, lightning, Morse code and more, each one visibly different from the rest. Five react to your typing: *Reactive Ripple*, *Shockwave* (a ring of light spreads out from the zone you type in), *Typing Heat* (glows hotter the faster you type), *Key Heatmap* (zones you use most glow brightest) and *Chameleon* (every key press shifts your colours around the wheel).
 - **5 Signature Effects** (free to use with any profile, in its colours): *Newton's Cradle* (the end zones swing and clack, kicking a flash through the middle), *Orbit* (your colours travel zone to zone around the keyboard), *Beat Sequencer* (a drum-machine pattern with kick, clap, snare and hi-hat on their own zones), *Charge Up* (fills left to right, flashes at full charge, drains) and *Echo Chamber* (each key press echoes back and forth across the keyboard). The *Bass Drop* profile shows off the Beat Sequencer.
 - **30 Curated Preset Profiles**: Distinct themes from esports setups to calm pastels (*Apex Vanguard*, *Sakura Blossom*, *Cyberpunk 2077*, *Typewriter*, *Sonar Ping*, *Speed Demon*, *Mood Ring*, *Golden Hour*, and more). Look-alike presets were removed; old profiles that used a merged effect switch to the closest one automatically.
@@ -165,17 +167,17 @@ Exclusive to the **Apex Vanguard** profile, **Apex Overdrive** is an interactive
 ## Roadmap: Moving from Chromium to Native Windows App
 
 ### Current Implementation (Native WebView2 Window)
-OmenFLUX runs a local Flask backend (`127.0.0.1:54321`) and shows the Studio in its **own native window** hosted by the Evergreen **Microsoft Edge WebView2** runtime (through `pywebview`). No browser window is launched.
+NYXCORE runs a local Flask backend (`127.0.0.1:54321`) and shows the Studio in its **own native window** hosted by the Evergreen **Microsoft Edge WebView2** runtime (through `pywebview`). No browser window is launched.
 
 - **Close to tray**: closing the window keeps lighting running from the tray icon. Change this in **Settings → When I close the window**.
-- **Single instance**: launching OmenFLUX again (or *Open Studio* in the tray) brings the existing window back instead of starting a second copy.
+- **Single instance**: launching NYXCORE again (or *Open Studio* in the tray) brings the existing window back instead of starting a second copy.
 - **`--background`** starts with the window hidden; the tray's *Open Studio* shows it.
 - Dark title bar that matches the app on Windows 10/11.
-- If `pywebview` or the WebView2 runtime is missing, OmenFLUX falls back to the previous Edge/Chrome `--app` window (errors are logged to `%APPDATA%\OmenFLUX\native_window_error.log`), and then to the legacy CustomTkinter UI.
+- If `pywebview` or the WebView2 runtime is missing, NYXCORE falls back to the previous Edge/Chrome `--app` window (errors are logged to `%APPDATA%\OmenFLUX\native_window_error.log`), and then to the legacy CustomTkinter UI.
 
 ### Planned Transition to a Pure Native Windows App
 
-To make OmenFLUX a 100% native Windows desktop application, the following architectural upgrades are planned:
+To make NYXCORE a 100% native Windows desktop application, the following architectural upgrades are planned:
 
 | Approach | Technology Stack | Benefits | Status |
 |:---|:---|:---|:---:|
@@ -193,7 +195,7 @@ To make OmenFLUX a 100% native Windows desktop application, the following archit
 
 ## CLI Reference
 
-OmenFLUX supports direct command-line operations for scripting and automation:
+NYXCORE supports direct command-line operations for scripting and automation:
 
 ```powershell
 # Display live hardware and handover status
@@ -220,10 +222,10 @@ To compile the standalone `.exe` using PyInstaller:
 
 ```powershell
 py -3.11 -m pip install -r requirements.txt
-py -3.11 -m PyInstaller --noconfirm OmenFLUX.spec
+py -3.11 -m PyInstaller --noconfirm NYXCORE.spec
 ```
 
-The compiled binary will be placed at `dist\OmenFLUX.exe`.
+The compiled binary will be placed at `dist\NYXCORE.exe`.
 
 ---
 
@@ -233,7 +235,7 @@ The compiled binary will be placed at `dist\OmenFLUX.exe`.
 OmenFLUX/
 ├── main.py                     # Primary entrypoint & CLI dispatcher
 ├── setup_shortcuts.py          # Windows Desktop, Start Menu & Registry setup
-├── OmenFLUX.spec               # PyInstaller standalone build configuration
+├── NYXCORE.spec               # PyInstaller standalone build configuration
 ├── requirements.txt            # Python package dependencies
 ├── README.md                   # Project documentation
 ├── LICENSE                     # MIT License

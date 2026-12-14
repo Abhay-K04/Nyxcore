@@ -1,5 +1,5 @@
 /**
- * OmenFLUX — HSV colour wheel
+ * NYXCORE — HSV colour wheel
  * Crisp on high-DPI screens, works with mouse, touch and pen (pointer events),
  * and with the keyboard: arrows turn the hue / change saturation, Shift for bigger steps.
  */

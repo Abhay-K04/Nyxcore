@@ -13,7 +13,9 @@ import winreg
 logger = logging.getLogger("omenglow.state")
 
 REG_RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
-APP_NAME = "OmenFLUX"
+APP_NAME = "NYXCORE"
+# Earlier names of the app: their Windows startup entries are migrated to APP_NAME.
+LEGACY_APP_NAMES = ["OmenFLUX", "OmenPulse", "OmenGlow", "OmenSpectrix"]
 
 
 class StateManager:
@@ -83,8 +85,14 @@ class StateManager:
     def is_autostart_registered(self) -> bool:
         try:
             with winreg.OpenKey(winreg.HKEY_CURRENT_USER, REG_RUN_KEY, 0, winreg.KEY_READ) as key:
-                val, _ = winreg.QueryValueEx(key, APP_NAME)
-                return bool(val)
+                for name in [APP_NAME] + LEGACY_APP_NAMES[:1]:
+                    try:
+                        val, _ = winreg.QueryValueEx(key, name)
+                        if val:
+                            return True
+                    except FileNotFoundError:
+                        continue
+                return False
         except FileNotFoundError:
             return False
         except Exception:
@@ -113,7 +121,7 @@ class StateManager:
         try:
             with winreg.OpenKey(winreg.HKEY_CURRENT_USER, REG_RUN_KEY, 0, winreg.KEY_SET_VALUE) as key:
                 # Always remove legacy autostart entries if present
-                for legacy_app in ["OmenPulse", "OmenGlow", "OmenSpectrix"]:
+                for legacy_app in LEGACY_APP_NAMES:
                     try:
                         winreg.DeleteValue(key, legacy_app)
                     except Exception:

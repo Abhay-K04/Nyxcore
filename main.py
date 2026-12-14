@@ -1,5 +1,7 @@
 """
-OmenFLUX — Main Entry Point
+NYXCORE — Main Entry Point
+
+(Formerly OmenFLUX. Settings stay in %APPDATA%\\OmenFLUX so nothing is lost.)
 Launches the next-generation Cyber-Stealth RGB Studio by default,
 with fallback to legacy Tkinter GUI, and complete CLI command support.
 """
@@ -34,7 +36,7 @@ SW_MAXIMIZE = 3
 SW_RESTORE = 9
 
 def find_studio_hwnd():
-    """Find the HWND of the active OmenFLUX window."""
+    """Find the HWND of the active NYXCORE window."""
     target_hwnd = None
     def enum_cb(hwnd, lparam):
         nonlocal target_hwnd
@@ -44,7 +46,7 @@ def find_studio_hwnd():
                 buff = ctypes.create_unicode_buffer(length + 1)
                 user32.GetWindowTextW(hwnd, buff, length + 1)
                 val = buff.value.lower()
-                if "omenflux" in val or "omenglow" in val or "omenpulse" in val:
+                if "nyxcore" in val or "omenflux" in val or "omenglow" in val or "omenpulse" in val:
                     target_hwnd = hwnd
                     return False
         return True
@@ -54,13 +56,13 @@ def find_studio_hwnd():
     return target_hwnd
 
 
-def is_window_open(title_substring="OmenFLUX"):
+def is_window_open(title_substring="NYXCORE"):
     """Check if any visible desktop window has title_substring in its title."""
     return find_studio_hwnd() is not None
 
 
 def maximize_studio_window():
-    """Find and maximize the OmenFLUX window, bringing it to the foreground."""
+    """Find and maximize the NYXCORE window, bringing it to the foreground."""
     hwnd = find_studio_hwnd()
     if hwnd:
         try:
@@ -144,7 +146,7 @@ def launch_studio_window(browser_bin: str, port: int = 54321):
         browser_bin,
         f"--app=http://127.0.0.1:{port}",
         "--start-maximized",
-        "--app-id=OmenFLUXRGBStudio",
+        "--app-id=NYXCORERGBStudio",
         f"--user-data-dir={user_data}",
         "--no-first-run",
         "--no-default-browser-check",
@@ -200,15 +202,15 @@ def _wait_for_server(port: int, timeout: float = 10.0) -> bool:
 
 
 def run_web_studio(background: bool = False):
-    """Launch the OmenFLUX Studio: native WebView2 window (or browser app-mode fallback), tray and engine."""
+    """Launch the NYXCORE Studio: native WebView2 window (or browser app-mode fallback), tray and engine."""
     import ctypes
     import urllib.error
     import urllib.request
     from omenglow import native_window
 
     try:
-        # Register AppUserModelID so Windows Taskbar pins and displays OmenFLUX's custom icon
-        myappid = "omenflux.keyboard.rgb.studio.v1"
+        # Register AppUserModelID so Windows Taskbar pins and displays NYXCORE's custom icon
+        myappid = "nyxcore.keyboard.rgb.studio.v1"
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(myappid)
     except Exception:
         pass
@@ -223,7 +225,7 @@ def run_web_studio(background: bool = False):
 
     # Already running? A native instance is asked to show its window through a named event.
     if native_window.signal_running_instance(show=not background):
-        print("[INFO] OmenFLUX is already running. Showing its Studio window...")
+        print("[INFO] NYXCORE is already running. Showing its Studio window...")
         return
 
     # Fallback check for an older, browser-based instance that is already serving the API.
@@ -232,10 +234,10 @@ def run_web_studio(background: bool = False):
             urllib.request.urlopen(f"http://127.0.0.1:{port}/api/status", timeout=0.6)
         except urllib.error.HTTPError:
             # The API requires a per-launch token, so a 401 here still means
-            # an OmenFLUX instance is up and answering.
+            # a NYXCORE instance is up and answering.
             pass
         if not background:
-            print("[INFO] OmenFLUX is already running in the background. Opening Studio window...")
+            print("[INFO] NYXCORE is already running in the background. Opening Studio window...")
             if not maximize_studio_window() and not use_native:
                 b_bin = browser_bin or find_chromium_browser()
                 if b_bin:
@@ -362,7 +364,7 @@ def run_legacy_gui():
     """Launch legacy CustomTkinter GUI."""
     import ctypes
     try:
-        myappid = "omenflux.keyboard.rgb.studio.v1"
+        myappid = "nyxcore.keyboard.rgb.studio.v1"
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(myappid)
     except Exception:
         pass
@@ -376,7 +378,7 @@ def run_cli_status():
     handover = OlsHandoverManager()
     shm = SharedMemoryLighting()
     print("=" * 45)
-    print("  OmenFLUX Hardware & Handover Status")
+    print("  NYXCORE Hardware & Handover Status")
     print("=" * 45)
     print(f"  OLS Running:      {handover.is_ols_running()} (PID: {handover.get_ols_pid()})")
     print(f"  OLS Helper:       {handover.is_helper_running()}")
@@ -409,7 +411,7 @@ def run_cli_set_colors(colors_str_list):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="OmenFLUX — OMEN 16 Keyboard RGB Controller")
+    parser = argparse.ArgumentParser(description="NYXCORE — RGB Command Center for HP OMEN 16 4-zone keyboards")
     parser.add_argument("--status", action="store_true", help="Print current hardware and handover status")
     parser.add_argument("--take-control", action="store_true", help="Take control of keyboard from OLS")
     parser.add_argument("--release", action="store_true", help="Release control back to OLS")
@@ -426,7 +428,7 @@ def main():
     elif args.take_control:
         handover = OlsHandoverManager()
         if handover.take_control():
-            print("[OK] OmenFLUX has taken control of the keyboard.")
+            print("[OK] NYXCORE has taken control of the keyboard.")
         else:
             print("[ERROR] Failed to take control.")
     elif args.release:

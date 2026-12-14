@@ -1,12 +1,12 @@
 """
-OmenFLUX native Studio window.
+NYXCORE native Studio window.
 
 Hosts the Studio UI in a real desktop window backed by Microsoft Edge WebView2
 (through pywebview), instead of launching Edge/Chrome in --app mode.
 
 The window is created once and lives for the whole session:
   * Closing it hides it to the tray (or quits, if the user chose that in Settings).
-  * The tray's "Open Studio" and a second launch of OmenFLUX bring it back.
+  * The tray's "Open Studio" and a second launch of NYXCORE bring it back.
   * In --background mode it starts hidden.
 
 pywebview needs the GUI loop on the main thread, so `run()` blocks until the
@@ -22,11 +22,11 @@ from typing import Callable, Optional
 
 logger = logging.getLogger("omenglow.native_window")
 
-WINDOW_TITLE = "OmenFLUX"
+WINDOW_TITLE = "NYXCORE"
 BACKGROUND_HEX = "#0B0D12"  # Matches --bg in style.css, so there's no white flash on open
 
-# Named Win32 event a second OmenFLUX launch signals to ask the running one to show its window.
-SHOW_EVENT_NAME = "Local\\OmenFLUX.Studio.ShowWindow"
+# Named Win32 event a second NYXCORE launch signals to ask the running one to show its window.
+SHOW_EVENT_NAME = "Local\\NYXCORE.Studio.ShowWindow"
 EVENT_MODIFY_STATE = 0x0002
 SYNCHRONIZE = 0x00100000
 WAIT_OBJECT_0 = 0
@@ -42,7 +42,7 @@ def is_available() -> bool:
 
 
 def signal_running_instance(show: bool = True) -> bool:
-    """Find an already running native OmenFLUX and (if show) ask it to show its Studio window.
+    """Find an already running native NYXCORE and (if show) ask it to show its Studio window.
 
     Returns True if one is running."""
     try:

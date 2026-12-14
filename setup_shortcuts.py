@@ -1,9 +1,9 @@
 """
-Setup Windows Shortcuts & Registry for OmenFLUX Native App
+Setup Windows Shortcuts & Registry for NYXCORE (formerly OmenFLUX)
 Creates:
-1. Desktop Shortcut (OmenFLUX.lnk) on active user Desktop (handles OneDrive redirection)
-2. Start Menu Shortcut (OmenFLUX.lnk)
-3. Windows HKCU Run Registry Entry (OmenFLUX.exe --background)
+1. Desktop Shortcut (NYXCORE.lnk) on active user Desktop (handles OneDrive redirection)
+2. Start Menu Shortcut (NYXCORE.lnk)
+3. Windows HKCU Run Registry Entry (NYXCORE.exe --background)
 Removes legacy OmenPulse and OmenGlow shortcuts and registry keys.
 """
 
@@ -14,7 +14,7 @@ import subprocess
 
 def create_windows_shortcuts():
     base_dir = os.path.dirname(os.path.abspath(__file__))
-    exe_path = os.path.join(base_dir, "dist", "OmenFLUX.exe")
+    exe_path = os.path.join(base_dir, "dist", "NYXCORE.exe")
     if not os.path.exists(exe_path):
         for candidate in ["OmenPulse.exe", "OmenGlow.exe"]:
             p = os.path.join(base_dir, "dist", candidate)
@@ -41,15 +41,15 @@ def create_windows_shortcuts():
         if (Test-Path $oldS) {{ Remove-Item $oldS -Force }}
     }}
 
-    $desktopLnk = Join-Path $desktopPath "OmenFLUX.lnk"
-    $startMenuLnk = Join-Path $programsPath "OmenFLUX.lnk"
+    $desktopLnk = Join-Path $desktopPath "NYXCORE.lnk"
+    $startMenuLnk = Join-Path $programsPath "NYXCORE.lnk"
 
     # 1. Desktop shortcut
     $s1 = $ws.CreateShortcut($desktopLnk)
     $s1.TargetPath = "{exe_path}"
     $s1.WorkingDirectory = "{working_dir}"
     $s1.IconLocation = "{icon_path},0"
-    $s1.Description = "OmenFLUX — OMEN 16 Keyboard RGB Controller"
+    $s1.Description = "NYXCORE — RGB Command Center"
     $s1.Save()
     Write-Host "[OK] Desktop Shortcut: $desktopLnk"
 
@@ -60,11 +60,11 @@ def create_windows_shortcuts():
             $oldL = Join-Path $localDesktop $oldName
             if (Test-Path $oldL) {{ Remove-Item $oldL -Force }}
         }}
-        $sLocal = $ws.CreateShortcut((Join-Path $localDesktop "OmenFLUX.lnk"))
+        $sLocal = $ws.CreateShortcut((Join-Path $localDesktop "NYXCORE.lnk"))
         $sLocal.TargetPath = "{exe_path}"
         $sLocal.WorkingDirectory = "{working_dir}"
         $sLocal.IconLocation = "{icon_path},0"
-        $sLocal.Description = "OmenFLUX — OMEN 16 Keyboard RGB Controller"
+        $sLocal.Description = "NYXCORE — RGB Command Center"
         $sLocal.Save()
     }}
 
@@ -73,7 +73,7 @@ def create_windows_shortcuts():
     $s2.TargetPath = "{exe_path}"
     $s2.WorkingDirectory = "{working_dir}"
     $s2.IconLocation = "{icon_path},0"
-    $s2.Description = "OmenFLUX — OMEN 16 Keyboard RGB Controller"
+    $s2.Description = "NYXCORE — RGB Command Center"
     $s2.Save()
     Write-Host "[OK] Start Menu Shortcut: $startMenuLnk"
     '''
@@ -99,13 +99,18 @@ def create_windows_shortcuts():
                 from omenglow.state import StateManager
                 sm = StateManager()
                 if sm.state.get("autostart", False):
-                    winreg.SetValueEx(key, "OmenFLUX", 0, winreg.REG_SZ, run_cmd)
-                    print(f"[OK] Registered Windows Startup: {run_cmd}")
-                else:
                     try:
-                        winreg.DeleteValue(key, "OmenFLUX")
+                        winreg.DeleteValue(key, "OmenFLUX")      # entry from before the rename
                     except Exception:
                         pass
+                    winreg.SetValueEx(key, "NYXCORE", 0, winreg.REG_SZ, run_cmd)
+                    print(f"[OK] Registered Windows Startup: {run_cmd}")
+                else:
+                    for name in ("NYXCORE", "OmenFLUX"):
+                        try:
+                            winreg.DeleteValue(key, name)
+                        except Exception:
+                            pass
                     print(f"[OK] Windows Startup is OFF (preserved user setting)")
             except Exception:
                 pass

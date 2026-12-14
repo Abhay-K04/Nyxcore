@@ -1,5 +1,5 @@
 /**
- * OmenFLUX Studio: Library tab.
+ * NYXCORE Studio: Library tab.
  * Every effect and profile in one place, plus custom effects and profiles you make yourself.
  * Uses the shared state and helpers from app.js (currentEffect, cachedProfilesData, loadProfile, ...).
  */

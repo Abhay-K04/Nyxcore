@@ -1,8 +1,8 @@
 @echo off
-title OmenFLUX
+title NYXCORE
 cd /d "%~dp0"
-if exist "dist\OmenFLUX.exe" (
-    start "" "dist\OmenFLUX.exe" %*
+if exist "dist\NYXCORE.exe" (
+    start "" "dist\NYXCORE.exe" %*
 ) else if exist "dist\OmenPulse.exe" (
     start "" "dist\OmenPulse.exe" %*
 ) else if exist "dist\OmenGlow.exe" (

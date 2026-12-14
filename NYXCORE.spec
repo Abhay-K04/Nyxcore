@@ -50,7 +50,7 @@ exe = EXE(
     a.zipfiles,
     a.datas,
     [],
-    name='OmenFLUX',
+    name='NYXCORE',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
