@@ -299,8 +299,8 @@ public sealed partial class MainWindow
 
         var close = new StackPanel { Spacing = 8, Padding = new Thickness(0, 14, 0, 14), BorderBrush = Ui.Res("NxBorder"), BorderThickness = new Thickness(0, 0, 0, 1) };
         close.Children.Add(new TextBlock { Text = "When I close the window", FontWeight = FontWeights.SemiBold, FontSize = 13.5, Foreground = Ui.Res("NxText"), Margin = new Thickness(0, 0, 0, 4) });
-        var tray = new RadioButton { Content = "Keep NYXCORE running in the tray", GroupName = "closeAction", IsChecked = _closeToTray, Foreground = Ui.Res("NxText2") };
-        var quit = new RadioButton { Content = "Quit NYXCORE", GroupName = "closeAction", IsChecked = !_closeToTray, Foreground = Ui.Res("NxText2") };
+        var tray = new RadioButton { Content = "Keep NYXCORE running in the tray", GroupName = "closeAction", IsChecked = _closeToTray, FontSize = 13, Foreground = Ui.Res("NxText2") };
+        var quit = new RadioButton { Content = "Quit NYXCORE", GroupName = "closeAction", IsChecked = !_closeToTray, FontSize = 13, Foreground = Ui.Res("NxText2") };
         async Task SaveClose(bool enabled)
         {
             try

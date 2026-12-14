@@ -69,8 +69,8 @@
                         </StackPanel>
                         <Border Style="{StaticResource NxSegmented}" Margin="10,0,0,0">
                             <StackPanel Orientation="Horizontal" Spacing="2">
-                                <Button x:Name="TabStudio" Style="{StaticResource NxSegment}" Padding="13,0,13,0" />
-                                <Button x:Name="TabLibrary" Style="{StaticResource NxSegment}" Padding="13,0,13,0" />
+                                <Button x:Name="TabStudio" AutomationProperties.Name="Studio" Style="{StaticResource NxSegment}" Padding="13,0,13,0" />
+                                <Button x:Name="TabLibrary" AutomationProperties.Name="Library" Style="{StaticResource NxSegment}" Padding="13,0,13,0" />
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -78,9 +78,9 @@
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
                         <Border Style="{StaticResource NxSegmented}">
                             <StackPanel Orientation="Horizontal" Spacing="2">
-                                <Button x:Name="BtnTakeControl" Style="{StaticResource NxSegment}" Height="32" Padding="14,0,14,0"
+                                <Button x:Name="BtnTakeControl" AutomationProperties.Name="NYXCORE" Style="{StaticResource NxSegment}" Height="32" Padding="14,0,14,0"
                                         ToolTipService.ToolTip="NYXCORE drives the keyboard lighting" />
-                                <Button x:Name="BtnReleaseOls" Style="{StaticResource NxSegment}" Height="32" Padding="14,0,14,0"
+                                <Button x:Name="BtnReleaseOls" AutomationProperties.Name="Light Studio" Style="{StaticResource NxSegment}" Height="32" Padding="14,0,14,0"
                                         ToolTipService.ToolTip="Hand the keyboard back to OMEN Light Studio" />
                             </StackPanel>
                         </Border>
@@ -97,9 +97,9 @@
                     </StackPanel>
 
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right" VerticalAlignment="Center">
-                        <Button x:Name="BtnSettings" Style="{StaticResource NxGhost}" ToolTipService.ToolTip="Settings" />
-                        <Button x:Name="BtnHide" Style="{StaticResource NxGhost}" ToolTipService.ToolTip="Hide the window. Lighting keeps running from the tray icon." />
-                        <Button x:Name="BtnQuit" Style="{StaticResource NxGhost}" ToolTipService.ToolTip="Quit NYXCORE and hand control back to OMEN Light Studio" />
+                        <Button x:Name="BtnSettings" AutomationProperties.Name="Settings" Style="{StaticResource NxGhost}" ToolTipService.ToolTip="Settings" />
+                        <Button x:Name="BtnHide" AutomationProperties.Name="Hide to tray" Style="{StaticResource NxGhost}" ToolTipService.ToolTip="Hide the window. Lighting keeps running from the tray icon." />
+                        <Button x:Name="BtnQuit" AutomationProperties.Name="Quit" Style="{StaticResource NxGhost}" ToolTipService.ToolTip="Quit NYXCORE and hand control back to OMEN Light Studio" />
                     </StackPanel>
                 </Grid>
             </Border>

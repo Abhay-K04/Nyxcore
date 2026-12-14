@@ -467,7 +467,7 @@ public sealed partial class MainWindow
             Background = Ui.Res("NxSurface2"),
             BorderBrush = Ui.Res("NxBorder"),
             CornerRadius = new CornerRadius(12),
-            Padding = new Thickness(6),
+            Padding = new Thickness(4, 6, 4, 6),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
             Tag = name,
