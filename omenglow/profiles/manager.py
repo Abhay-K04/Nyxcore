@@ -268,6 +268,8 @@ EXCLUSIVE_PRESETS: List[Profile] = [
             [(0, 255, 190), (205, 160, 255), (255, 0, 60), (0, 255, 190)]),
     Profile("Dragon's Breath", "Dragonfire", 1.0, 1.0,
             [(6, 34, 20), (0, 255, 110), (255, 190, 0), (255, 255, 230)]),
+    Profile("Zone Hunter", "Target Lock", 1.0, 1.0,
+            [(0, 200, 255), (0, 255, 120), (170, 0, 255), (255, 190, 0)]),
 ]
 LIBRARY_PRESETS = LIBRARY_PRESETS + EXCLUSIVE_PRESETS
 # Every profile that owns an exclusive effect (Apex Vanguard included).

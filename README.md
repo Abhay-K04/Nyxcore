@@ -109,6 +109,7 @@ py -3.11 main.py --background
 - **25 Procedural Lighting Effects**: Smooth animation routines including wave sweeps, breathing, cardiac pulses, plasma, lightning, Morse code and more, each one visibly different from the rest. Five react to your typing: *Reactive Ripple*, *Shockwave* (a ring of light spreads out from the zone you type in), *Typing Heat* (glows hotter the faster you type), *Key Heatmap* (zones you use most glow brightest) and *Chameleon* (every key press shifts your colours around the wheel).
 - **30 Curated Preset Profiles**: Distinct themes from esports setups to calm pastels (*Apex Vanguard*, *Sakura Blossom*, *Cyberpunk 2077*, *Typewriter*, *Sonar Ping*, *Speed Demon*, *Mood Ring*, *Golden Hour*, and more). Look-alike presets were removed; old profiles that used a merged effect switch to the closest one automatically.
 - **Recent First**: The Studio tab shows your 14 most recently used effects and 20 most recently used profiles (starting from the classics). Its search boxes search the whole Library.
+- **Swap a profile's effect**: With a profile loaded, pick any effect on Studio or in the Library. The profile's colours, speed and brightness are kept, and the Library lets you save the change to your profile, save it as a new one, or revert.
 - **Library Tab**: Browse every effect and profile, filter by mood (Calm, Flow, Energetic, Nature, Reactive) or by Classic / New / Yours, and search.
 - **Custom Effects and Profiles**: Build your own effect from a pattern (pulse, wave, chase, flash, cycle, twinkle) and 2-6 colours, or a profile from any effect with four zone colours, speed and brightness. Copy a built-in profile to tweak it. Custom effects are saved in `%APPDATA%\OmenFLUX\custom_effects.json`.
 - **Chroma Studio with Lighter Colors**: Circular HSV color canvas with an intelligent palette randomizer that generates pastel, tint, accent, and neon colorways.
@@ -133,7 +134,7 @@ Through hardware-level reverse engineering of the motherboard LED bus, the 4 lig
 
 ## Exclusive Profiles
 
-Four built-in profiles run a signature effect with its own colours that you can't pick anywhere else. These effects don't appear in the effect lists, the Library's effects, the profile editor or the randomizer. Find them under **Library → Profiles → Exclusive**, or in the tray menu's **Exclusive** submenu.
+Five built-in profiles run a signature effect with its own colours that you can't pick anywhere else. These effects don't appear in the effect lists, the Library's effects, the profile editor or the randomizer. Find them under **Library → Profiles → Exclusive**, or in the tray menu's **Exclusive** submenu.
 
 | Profile | Effect | What it does |
 | --- | --- | --- |
@@ -141,6 +142,7 @@ Four built-in profiles run a signature effect with its own colours that you can'
 | Phantom Eclipse | Eclipse Protocol | A dark moon drifts across the keyboard. Uncovered zones burn with a violet-gold corona, a magenta rim tracks the moon's edge, and a diamond-ring flash fires at totality. Key presses throw corona flares. |
 | Dimension Rift | Rift Engine | Teal and infrared dimensions interfere across the zones. Every 5 seconds the rift collapses to violet-white and reopens with the dimensions swapped. A key press tears its zone open between both worlds. |
 | Dragon's Breath | Dragonfire | The dragon breathes in (a jade ember glow builds) and out (a gold-white flame front sweeps from WASD to the arrow keys). Key presses throw gold sparks. |
+| Zone Hunter | Target Lock | A typing game across the four zones. One zone locks on as the target and pulses. Type a key in it to score: it bursts, the target jumps elsewhere, and your combo climbs from cyan to green, violet, gold and then rainbow. A key in the wrong zone flashes red and resets the combo, and so does waiting more than 4 s between hits. |
 
 ## Exclusive Signature Mode: Apex Overdrive
 

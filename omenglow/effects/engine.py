@@ -68,6 +68,7 @@ class EffectType(Enum):
     ECLIPSE = "Eclipse Protocol"
     RIFT = "Rift Engine"
     DRAGONFIRE = "Dragonfire"
+    TARGET_LOCK = "Target Lock"
     # A user-made effect from the Library; its definition lives in AnimationEngine.custom_effect
     CUSTOM = "Custom"
 
@@ -154,7 +155,7 @@ EFFECT_ALIASES: Dict[str, EffectType] = {
 KEY_EFFECTS = frozenset({
     EffectType.REACTIVE, EffectType.APEX_OVERDRIVE, EffectType.SHOCKWAVE,
     EffectType.TYPING_HEAT, EffectType.HEATMAP, EffectType.CHAMELEON,
-    EffectType.ECLIPSE, EffectType.RIFT, EffectType.DRAGONFIRE,
+    EffectType.ECLIPSE, EffectType.RIFT, EffectType.DRAGONFIRE, EffectType.TARGET_LOCK,
 })
 
 # Exclusive effects and the one profile each belongs to. They stay out of the effect lists,
@@ -164,6 +165,7 @@ EXCLUSIVE_EFFECTS: Dict[EffectType, str] = {
     EffectType.ECLIPSE: "Phantom Eclipse",
     EffectType.RIFT: "Dimension Rift",
     EffectType.DRAGONFIRE: "Dragon's Breath",
+    EffectType.TARGET_LOCK: "Zone Hunter",
 }
 EXCLUSIVE_EFFECT_NAMES = frozenset(e.value for e in EXCLUSIVE_EFFECTS)
 
@@ -178,6 +180,16 @@ RIFT_TEAR = (205, 160, 255)
 DRAGON_SMOKE = (6, 34, 20)
 DRAGON_JADE = (0, 255, 110)
 DRAGON_GOLD = (255, 190, 0)
+# Target Lock combo tiers: every 3 hits in a row moves up a tier; 12+ goes rainbow.
+TARGET_TIERS = [(0, 200, 255), (0, 255, 120), (170, 0, 255), (255, 190, 0)]
+TARGET_MISS = (255, 0, 20)
+TARGET_COMBO_TIMEOUT = 4.0      # seconds without a hit before the combo resets
+
+# Effects that draw from their own palette instead of the profile's zone colours.
+OWN_COLOR_EFFECTS = frozenset({
+    "Spectrum Cycle", "Prismatic Aurora", "Solar Flare", "Police Lights", "Thunderstorm",
+    "Sunrise Drift", "Typing Heat",
+})
 
 # O-M-E-N in Morse code as on/off units: dot = 1 on, dash = 3 on, 1 off inside a letter,
 # 3 off between letters and 7 off before it repeats.
@@ -404,6 +416,13 @@ class AnimationEngine:
         self._hue_target: float = 0.0                            # Chameleon hue shift target
         self._hue_shift: float = 0.0                             # Chameleon hue shift, eased
         self._last_key_fx_tick: float = time.perf_counter()
+        # Target Lock (Zone Hunter) game state
+        self._tl_target: int = 0
+        self._tl_target_since: float = 0.0
+        self._tl_combo: int = 0
+        self._tl_last_hit: float = 0.0
+        self._tl_hit: Tuple[float, int] = (-10.0, 0)
+        self._tl_miss: Tuple[float, int] = (-10.0, 0)
 
         # Definition of the active custom effect: {"name", "pattern", "colors": [(r, g, b), ...]}
         self.custom_effect: Optional[dict] = None
@@ -568,6 +587,22 @@ class AnimationEngine:
             del self._shock_waves[:-8]
         self._zone_heat[zone] = min(1.0, self._zone_heat[zone] + 0.10)
         self._hue_target += 0.06
+        if self.effect == EffectType.TARGET_LOCK:
+            self._target_press(zone, now)
+
+    def _target_press(self, zone: int, now: float):
+        """Target Lock: a press in the lit zone is a hit (combo up, new target); any other zone is a miss."""
+        if now - self._tl_last_hit > TARGET_COMBO_TIMEOUT:
+            self._tl_combo = 0
+        if zone == self._tl_target:
+            self._tl_combo += 1
+            self._tl_last_hit = now
+            self._tl_hit = (now, zone)
+            self._tl_target = random.choice([z for z in range(4) if z != zone])
+            self._tl_target_since = now
+        else:
+            self._tl_combo = 0
+            self._tl_miss = (now, zone)
 
     def trigger_key_press(self, zone: int):
         """Trigger an immediate reactive illumination for the specified zone (0-3)."""
@@ -1069,7 +1104,7 @@ class AnimationEngine:
             lvl = (1.0 if MORSE_UNITS[unit] else 0.06) * bri
             return [(int(r * lvl), int(g * lvl), int(b * lvl)) for (r, g, b) in self.zone_colors]
 
-        elif self.effect in (EffectType.ECLIPSE, EffectType.RIFT, EffectType.DRAGONFIRE):
+        elif self.effect in (EffectType.ECLIPSE, EffectType.RIFT, EffectType.DRAGONFIRE, EffectType.TARGET_LOCK):
             return self._compute_exclusive_frame(scaled_t, bri)
 
         elif self.effect == EffectType.CUSTOM:
@@ -1209,6 +1244,9 @@ class AnimationEngine:
                 frames.append(out(col, max(lvl, min(1.0, collapse))))
             return frames
 
+        if self.effect == EffectType.TARGET_LOCK:
+            return self._compute_target_lock(now, bri)
+
         # DRAGONFIRE: the dragon breathes in (a jade ember glow builds) and out (a gold-white
         # flame front sweeps from WASD to the arrows, leaving jade fire behind). Keys spark gold.
         phase = (st / 4.0) % 1.0
@@ -1233,6 +1271,50 @@ class AnimationEngine:
             spark = self._press_flash(i, now, 0.35)
             col = interpolate_rgb(col, DRAGON_GOLD, spark)
             frames.append(out(col, max(lvl, spark)))
+        return frames
+
+    def _compute_target_lock(self, now: float, bri: float) -> List[Tuple[int, int, int]]:
+        """Zone Hunter: one zone is locked as the target and pulses. Type a key in it to score:
+        it bursts, the target jumps elsewhere and your combo climbs through cyan, green,
+        violet and gold to rainbow. Type in the wrong zone and it flashes red, combo lost.
+        Wait more than 4 s between hits and the combo drops back to zero."""
+        spd = max(0.2, self.speed)
+        if self._tl_combo and now - self._tl_last_hit > TARGET_COMBO_TIMEOUT:
+            self._tl_combo = 0
+        combo = self._tl_combo
+        if combo >= 12:
+            tier = hsv_to_rgb255((now * 0.35) % 1.0, 1.0, 1.0)
+        else:
+            tier = TARGET_TIERS[min(3, combo // 3)]
+        # The target pulses faster as the combo grows.
+        rate = (3.0 + min(combo, 12) * 0.5) * spd
+        lock = 0.55 + 0.45 * (0.5 + 0.5 * math.sin(now * rate * math.pi))
+        # Within the last second before the combo times out, the target blinks as a warning.
+        if combo and TARGET_COMBO_TIMEOUT - (now - self._tl_last_hit) < 1.0:
+            lock *= 1.0 if int(now * 10) % 2 else 0.35
+        hit_t, hit_z = self._tl_hit
+        miss_t, miss_z = self._tl_miss
+        sweep = max(0.0, 1.0 - (now - hit_t) / 0.45)          # whole-keyboard colour wash on a hit
+        frames = []
+        for i in range(4):
+            if i == self._tl_target:
+                col = interpolate_rgb(tier, (255, 255, 255), 0.35)
+                lvl = lock
+            else:
+                col = tier
+                lvl = 0.10 + 0.05 * math.sin(now * 1.3 + i)
+            if sweep > 0:
+                dist = abs(i - hit_z)
+                wave = max(0.0, sweep - dist * 0.18)
+                lvl = max(lvl, wave * 0.9)
+                if i == hit_z:
+                    col = interpolate_rgb(col, (255, 255, 255), sweep)
+            miss = max(0.0, 1.0 - (now - miss_t) / 0.4)
+            if i == miss_z and miss > 0:
+                col = interpolate_rgb(col, TARGET_MISS, miss)
+                lvl = max(lvl, miss)
+            frames.append((int(min(255, col[0] * lvl) * bri), int(min(255, col[1] * lvl) * bri),
+                           int(min(255, col[2] * lvl) * bri)))
         return frames
 
     def _compute_custom_frame(self, st: float, bri: float) -> List[Tuple[int, int, int]]:

@@ -29,7 +29,7 @@ let cachedStudioProfiles = [];   // names of the 20 most recently used profiles,
 let closeToTray = true;
 
 // Signature effects that belong to one profile each; the server sends the current list.
-let EXCLUSIVE_EFFECTS = ["Apex Overdrive", "Vanguard Protocol", "Eclipse Protocol", "Rift Engine", "Dragonfire"];
+let EXCLUSIVE_EFFECTS = ["Apex Overdrive", "Vanguard Protocol", "Eclipse Protocol", "Rift Engine", "Dragonfire", "Target Lock"];
 
 // Icons shown on the effect cards.
 const EFFECT_ICONS = {
@@ -60,6 +60,7 @@ const EFFECT_ICONS = {
     "Eclipse Protocol": "🌘",
     "Rift Engine": "🌀",
     "Dragonfire": "🐉",
+    "Target Lock": "🎯",
     "Lava Lamp": "🫧",
     "Police Lights": "🚓",
     "Thunderstorm": "⛈️",
@@ -109,7 +110,7 @@ function getProfileIcon(name) {
         "vegas strip": "🎰", "yin & yang": "☯️", "mood ring": "💍", "big bang": "💥",
         "omen signal": "📶", "royal velvet": "👑", "typewriter": "📝", "sonar ping": "📡",
         "speed demon": "🏎️", "daylight": "🌤️",
-        "phantom eclipse": "🌘", "dimension rift": "🌀", "dragon's breath": "🐉",
+        "phantom eclipse": "🌘", "dimension rift": "🌀", "dragon's breath": "🐉", "zone hunter": "🎯",
     };
     if (NEW_PRESET_ICONS[n]) return NEW_PRESET_ICONS[n];
     if (n.includes("apex") || n.includes("vanguard")) return "🛡️";
@@ -912,10 +913,11 @@ function buildEffectTile(name) {
 
     tile.addEventListener("click", () => {
         if (EXCLUSIVE_EFFECTS.includes(name)) return;
+        // Keep the loaded profile (and its colours): only the effect changes.
         currentEffect = name;
         markActiveEffect(name, false);
-        clearActiveProfile();
         postEffectUpdate({ effect: name });
+        renderProfilesList(cachedProfilesData);
     });
 
     // Arrow keys move through the grid like a radio group.
@@ -1003,6 +1005,13 @@ function isBuiltinProfile(name) {
     return !!(p && p.builtin);
 }
 
+/** The loaded profile, and whether its effect has been swapped since it was loaded. */
+function activeProfileState() {
+    const p = activeProfileName && (cachedProfilesData || []).find(x => x.name === activeProfileName);
+    if (!p) return null;
+    return { profile: p, edited: (p.effect || "") !== currentEffect };
+}
+
 function clearActiveProfile() {
     activeProfileName = "";
     document.querySelectorAll(".profile-card.active").forEach(c => {
@@ -1067,7 +1076,14 @@ function renderProfilesList(profiles) {
             tag.classList.add("is-exclusive");
             tag.textContent = `${EFFECT_ICONS[effect] || "⚡"} ${effect}`;
         } else {
-            tag.textContent = effect;
+            const st = isActive ? activeProfileState() : null;
+            if (st && st.edited) {
+                tag.textContent = `${currentEffect} · edited`;
+                tag.classList.add("is-edited");
+                card.title = `${name} · effect swapped to ${currentEffect} (was ${effect})`;
+            } else {
+                tag.textContent = effect;
+            }
         }
         meta.appendChild(tag);
         body.appendChild(meta);
