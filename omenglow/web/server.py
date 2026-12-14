@@ -603,12 +603,20 @@ def delete_custom_effect():
     deleted = custom_effects.delete(name)
     if deleted:
         effect_slots.forget(name)
+        # Profiles that used it now run Static (as the delete dialog says), so show and save them that way.
+        for pdata in profiles_mgr.get_all_profiles_data():
+            if str(pdata.get("effect", "")).lower() == name.lower() and not pdata.get("builtin"):
+                prof = profiles_mgr.load_profile(pdata["name"])
+                if prof:
+                    prof.effect = "Static"
+                    profiles_mgr.save_profile(prof)
     if deleted and engine.effect == EffectType.CUSTOM and engine.custom_effect \
             and engine.custom_effect.get("name", "").lower() == name.lower():
         engine.set_effect(EffectType.STATIC)
         state_mgr.save_state({"effect": engine.effect_name})
     payload = _library_payload()
-    payload.update({"success": deleted, "effect": engine.effect_name, **studio_lists()})
+    payload.update({"success": deleted, "effect": engine.effect_name,
+                    "profiles_data": profiles_mgr.get_all_profiles_data(), **studio_lists()})
     return jsonify(payload)
 
 
