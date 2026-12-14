@@ -28,24 +28,64 @@ let closeToTray = true;
 
 const EXCLUSIVE_EFFECTS = ["Apex Overdrive", "Vanguard Protocol"];
 
-// Small per-effect animated previews (CSS classes in style.css).
-const EFFECT_PREVIEW = {
-    "Static": "static",
-    "Breathing": "breathe",
-    "Color Wave": "wave",
-    "Spectrum Cycle": "spectrum",
-    "Heartbeat": "heartbeat",
-    "Knight Rider Scanner": "scanner",
-    "Prismatic Aurora": "aurora",
-    "Plasma Pulse": "plasma",
-    "Cyber Glitch": "glitch",
-    "Cosmic Starlight": "starlight",
-    "Binary Cascade": "cascade",
-    "Solar Flare": "flare",
-    "Audio Pulse (Ambient)": "audio",
-    "Reactive Ripple": "ripple",
-    "Apex Overdrive": "overdrive"
+// Icons shown on the effect cards.
+const EFFECT_ICONS = {
+    "Static": "💡",
+    "Breathing": "🫁",
+    "Color Wave": "🌊",
+    "Spectrum Cycle": "🌈",
+    "Rainbow Cycle": "🌈",
+    "Heartbeat": "💓",
+    "Knight Rider Scanner": "🚨",
+    "Prismatic Aurora": "🌌",
+    "Northern Lights": "🌌",
+    "Plasma Pulse": "🔮",
+    "Cyber Glitch": "⚡",
+    "Cosmic Starlight": "✨",
+    "Starlight Twinkle": "✨",
+    "Starfield Twinkle": "✨",
+    "Solar Flare": "🔥",
+    "Fire & Embers": "🔥",
+    "Emergency Glitch": "🚨",
+    "Emergency Strobe": "🚨",
+    "Binary Cascade": "🟢",
+    "Digital Cascade": "🟢",
+    "Matrix Green": "🟢",
+    "Audio Pulse (Ambient)": "🎼",
+    "Reactive Ripple": "⌨️",
+    "Reactive Typing": "⌨️",
+    "Apex Overdrive": "⚡"
 };
+
+function getProfileIcon(name) {
+    const n = (name || "").toLowerCase();
+    if (n.includes("apex") || n.includes("vanguard")) return "🛡️";
+    if (n.includes("sakura") || n.includes("blossom")) return "🌸";
+    if (n.includes("quantum") || n.includes("prism")) return "🔮";
+    if (n.includes("crimson") || n.includes("omen")) return "💎";
+    if (n.includes("cyberpunk")) return "🌆";
+    if (n.includes("tokyo")) return "🗼";
+    if (n.includes("abyssal") || n.includes("trench") || n.includes("ocean")) return "🦑";
+    if (n.includes("inferno") || n.includes("forge")) return "🌋";
+    if (n.includes("glacial") || n.includes("tundra") || n.includes("ice") || n.includes("frost")) return "❄️";
+    if (n.includes("acid") || n.includes("wasteland") || n.includes("toxic") || n.includes("biohazard")) return "☣️";
+    if (n.includes("synthwave") || n.includes("1984") || n.includes("sunset") || n.includes("vaporwave")) return "🌇";
+    if (n.includes("horizon") || n.includes("event")) return "🕳️";
+    if (n.includes("bioluminescence")) return "🌿";
+    if (n.includes("blood moon") || n.includes("blood")) return "🌑";
+    if (n.includes("chrome") || n.includes("symphony")) return "🎼";
+    if (n.includes("ghost") || n.includes("recon")) return "🎯";
+    if (n.includes("hyperdrive") || n.includes("jump") || n.includes("space")) return "🚀";
+    if (n.includes("valkyrie")) return "⚔️";
+    if (n.includes("solar") || n.includes("corona")) return "☀️";
+    if (n.includes("deep space")) return "🚀";
+    if (n.includes("reactive") || n.includes("typing") || n.includes("ripple")) return "⌨️";
+    if (n.includes("strobe") || n.includes("emergency")) return "🚨";
+    if (n.includes("rainbow") || n.includes("spectrum")) return "🌈";
+    if (n.includes("stealth") || n.includes("off") || n.includes("dark")) return "🌑";
+    return "🎨";
+}
+
 
 document.addEventListener("DOMContentLoaded", () => {
     initApp();
@@ -752,9 +792,8 @@ async function randomizeFull() {
 
 function renderEffectsList(effects, activeEffect) {
     const deck = $("effectsDeck");
-    const names = [...(effects || [])];
-    // The exclusive Apex Overdrive tile only appears while it's running (from the Apex Vanguard profile).
-    if (EXCLUSIVE_EFFECTS.includes(activeEffect) && !names.includes(activeEffect)) names.push(activeEffect);
+    // The exclusive Apex Overdrive has no card: the "Apex Overdrive (exclusive)" badge shows while it runs.
+    const names = (effects || []).filter(n => !EXCLUSIVE_EFFECTS.includes(n));
 
     const signature = names.join("|");
     if (deck.dataset.signature !== signature) {
@@ -773,11 +812,11 @@ function buildEffectTile(name) {
     tile.dataset.effect = name;
     if (EXCLUSIVE_EFFECTS.includes(name)) tile.classList.add("is-exclusive");
 
-    const preview = document.createElement("span");
-    preview.className = `fx-preview fx-${EFFECT_PREVIEW[name] || "static"}`;
-    preview.setAttribute("aria-hidden", "true");
-    for (let i = 0; i < 4; i++) preview.appendChild(document.createElement("i"));
-    tile.appendChild(preview);
+    const icon = document.createElement("span");
+    icon.className = "effect-icon";
+    icon.setAttribute("aria-hidden", "true");
+    icon.textContent = EFFECT_ICONS[name] || "✨";
+    tile.appendChild(icon);
 
     const label = document.createElement("span");
     label.className = "effect-name";
@@ -906,15 +945,13 @@ function renderProfilesList(profiles) {
         card.setAttribute("aria-pressed", String(isActive));
         card.title = `${name} · ${exclusive ? "Apex Overdrive" : effect}`;
 
-        const swatch = document.createElement("span");
-        swatch.className = "profile-swatch";
-        swatch.setAttribute("aria-hidden", "true");
-        colors.slice(0, 4).forEach(c => {
-            const seg = document.createElement("i");
-            seg.style.backgroundColor = `rgb(${(c || [255, 255, 255]).join(",")})`;
-            swatch.appendChild(seg);
-        });
-        card.appendChild(swatch);
+        const body = document.createElement("span");
+        body.className = "profile-card-body";
+        const icon = document.createElement("span");
+        icon.className = "profile-icon";
+        icon.setAttribute("aria-hidden", "true");
+        icon.textContent = getProfileIcon(name);
+        body.appendChild(icon);
 
         const meta = document.createElement("span");
         meta.className = "profile-meta";
@@ -926,12 +963,20 @@ function renderProfilesList(profiles) {
         tag.className = "profile-effect";
         if (exclusive) {
             tag.classList.add("is-exclusive");
-            tag.textContent = "Apex Overdrive";
+            tag.textContent = "⚡ Apex Overdrive";
         } else {
             tag.textContent = effect;
         }
         meta.appendChild(tag);
-        card.appendChild(meta);
+        body.appendChild(meta);
+        card.appendChild(body);
+
+        const bar = document.createElement("span");
+        bar.className = "profile-bar";
+        bar.setAttribute("aria-hidden", "true");
+        const cs = [0, 1, 2, 3].map(i => `rgb(${(colors[i] || [255, 255, 255]).join(",")})`);
+        bar.style.background = `linear-gradient(90deg, ${cs[0]} 0%, ${cs[1]} 33%, ${cs[2]} 66%, ${cs[3]} 100%)`;
+        card.appendChild(bar);
 
         card.addEventListener("click", () => {
             document.querySelectorAll(".profile-card").forEach(c => {
@@ -961,8 +1006,8 @@ function renderProfilesList(profiles) {
             });
             const customTag = document.createElement("span");
             customTag.className = "profile-custom-tag";
-            customTag.textContent = "Custom";
-            meta.appendChild(customTag);
+            customTag.textContent = " · Custom";
+            tag.appendChild(customTag);
         }
 
         listEl.appendChild(li);
