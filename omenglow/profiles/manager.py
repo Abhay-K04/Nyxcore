@@ -257,6 +257,9 @@ LIBRARY_PRESETS: List[Profile] = [
             [(255, 0, 30), (255, 0, 30), (255, 0, 30), (255, 0, 30)]),
     Profile("Royal Velvet", "Plasma Pulse", 0.8, 1.0,
             [(120, 0, 220), (255, 190, 40), (150, 0, 200), (255, 170, 30)]),
+    # Kick on WASD, clap on the left, snare in the middle, hi-hats on the right.
+    Profile("Bass Drop", "Beat Sequencer", 1.0, 1.0,
+            [(255, 0, 70), (255, 150, 0), (120, 40, 255), (0, 230, 255)]),
 ]
 
 # Exclusive presets: like Apex Vanguard, each runs a signature effect with its own colours

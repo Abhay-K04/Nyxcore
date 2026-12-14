@@ -64,6 +64,12 @@ class EffectType(Enum):
     # Rhythm effects
     CENTER_BURST = "Center Burst"
     MORSE = "Morse Code"
+    # Signature effects: standout effects free to use with any profile, in its colours
+    CRADLE = "Newton's Cradle"
+    ORBIT = "Orbit"
+    SEQUENCER = "Beat Sequencer"
+    CHARGE_UP = "Charge Up"
+    ECHO = "Echo Chamber"
     # Exclusive signature effects: each belongs to one built-in profile and is never listed on its own
     ECLIPSE = "Eclipse Protocol"
     RIFT = "Rift Engine"
@@ -107,7 +113,21 @@ EFFECT_INFO: Dict[str, Tuple[str, str]] = {
     "Chameleon": ("Reactive", "Every key press nudges all your colours a step around the colour wheel."),
     "Center Burst": ("Energetic", "Light bursts from the middle of the keyboard out to both edges."),
     "Morse Code": ("Energetic", "Blinks O-M-E-N in Morse code, over and over."),
+    "Newton's Cradle": ("Signature", "The end zones swing out and clack back like a Newton's cradle, kicking a flash through the middle."),
+    "Orbit": ("Signature", "Your colours travel around the keyboard zone to zone, each one handing over smoothly to the next."),
+    "Beat Sequencer": ("Signature", "A drum-machine pattern: kick, clap, snare and hi-hat each play on their own zone."),
+    "Charge Up": ("Signature", "Energy fills the keyboard left to right, flashes at full charge, then drains away."),
+    "Echo Chamber": ("Signature", "Every key press rings out and echoes back and forth across the keyboard, fading each time."),
 }
+SIGNATURE_EFFECTS = frozenset({"Newton's Cradle", "Orbit", "Beat Sequencer", "Charge Up", "Echo Chamber"})
+
+# Beat Sequencer: a 16-step bar. Zone -> steps it plays on, and how fast its hit decays.
+SEQ_PATTERN = (
+    ((0, 4, 8, 11, 12), 7.0),      # WASD: kick
+    ((3, 6, 10, 14), 10.0),        # left: clap
+    ((4, 12), 6.0),                # middle: snare
+    ((0, 2, 4, 6, 8, 10, 12, 14, 15), 18.0),  # right: hi-hat
+)
 
 # Effects that were merged into a similar one. Old profiles that use them keep working.
 RETIRED_EFFECTS: Dict[str, str] = {
@@ -156,6 +176,7 @@ KEY_EFFECTS = frozenset({
     EffectType.REACTIVE, EffectType.APEX_OVERDRIVE, EffectType.SHOCKWAVE,
     EffectType.TYPING_HEAT, EffectType.HEATMAP, EffectType.CHAMELEON,
     EffectType.ECLIPSE, EffectType.RIFT, EffectType.DRAGONFIRE, EffectType.TARGET_LOCK,
+    EffectType.ECHO,
 })
 
 # Exclusive effects and the one profile each belongs to. They stay out of the effect lists,
@@ -281,7 +302,7 @@ CRITICAL_BATTERY_PCT = 20
 # Effects that read the keyboard (see KEY_EFFECTS). The key thread polls only while one of these runs.
 KEY_DRIVEN_EFFECTS = KEY_EFFECTS
 # Effects that are dark/still until a key is pressed: the loop idles once their frame stops changing.
-EVENT_DRIVEN_EFFECTS = (EffectType.REACTIVE, EffectType.SHOCKWAVE)
+EVENT_DRIVEN_EFFECTS = (EffectType.REACTIVE, EffectType.SHOCKWAVE, EffectType.ECHO)
 
 # Static colours are re-sent this often so the helper never drifts from them.
 KEEPALIVE_S = 0.6
@@ -1127,6 +1148,10 @@ class AnimationEngine:
             lvl = (1.0 if MORSE_UNITS[unit] else 0.06) * bri
             return [(int(r * lvl), int(g * lvl), int(b * lvl)) for (r, g, b) in self.zone_colors]
 
+        elif self.effect in (EffectType.CRADLE, EffectType.ORBIT, EffectType.SEQUENCER,
+                             EffectType.CHARGE_UP, EffectType.ECHO):
+            return self._compute_signature_frame(scaled_t, bri)
+
         elif self.effect in (EffectType.ECLIPSE, EffectType.RIFT, EffectType.DRAGONFIRE, EffectType.TARGET_LOCK):
             return self._compute_exclusive_frame(scaled_t, bri)
 
@@ -1134,6 +1159,104 @@ class AnimationEngine:
             return self._compute_custom_frame(scaled_t, bri)
 
         return self.zone_colors
+
+    def _compute_signature_frame(self, st: float, bri: float) -> List[Tuple[int, int, int]]:
+        """Signature effects: Newton's Cradle, Orbit, Beat Sequencer, Charge Up and Echo Chamber."""
+        zc = self.zone_colors
+
+        def out(c, lvl, white=0.0):
+            if white > 0.0:
+                c = interpolate_rgb(c, (255, 255, 255), white)
+            lvl = max(0.0, min(1.0, lvl)) * bri
+            return (int(c[0] * lvl), int(c[1] * lvl), int(c[2] * lvl))
+
+        if self.effect == EffectType.CRADLE:
+            # One swing per half cycle: the left ball, then the right one. Middle balls hang still
+            # and flash as the impact passes through them.
+            p = (st / 1.6) % 1.0
+            half = p % 0.5
+            swing = math.sin(half / 0.5 * math.pi)        # 0 at impact, 1 at the top of the swing
+            left_up = p < 0.5
+            since_hit = min(half, 0.5 - half) * 1.6        # seconds from the nearest impact
+            kick = math.exp(-since_hit * 14.0)
+            frames = []
+            for i in range(4):
+                if i in (0, 3):
+                    up = swing if (i == 0) == left_up else 0.0
+                    frames.append(out(zc[i], 0.22 + 0.78 * up, 0.25 * kick if up < 0.2 else 0.0))
+                else:
+                    frames.append(out(zc[i], 0.22 + 0.7 * kick, 0.35 * kick))
+            return frames
+
+        if self.effect == EffectType.ORBIT:
+            # Each zone shows the colour passing through it; a soft highlight laps at twice the speed.
+            pos = st * 0.45
+            glow = (st * 0.9) % 4.0
+            frames = []
+            for i in range(4):
+                u = (i - pos) % 4.0
+                k = int(u)
+                f = u - k
+                f = f * f * (3.0 - 2.0 * f)
+                col = interpolate_rgb(zc[k % 4], zc[(k + 1) % 4], f)
+                d = min(abs(i - glow), 4.0 - abs(i - glow))
+                frames.append(out(col, 0.7 + 0.3 * math.exp(-d * d * 2.0)))
+            return frames
+
+        if self.effect == EffectType.SEQUENCER:
+            step_len = 0.125                                # a 16th note at 120 BPM (1.0x)
+            pos = st / step_len
+            frames = []
+            for i, (steps, decay) in enumerate(SEQ_PATTERN):
+                lvl = 0.06
+                white = 0.0
+                for s0 in steps:
+                    age = ((pos - s0) % 16.0) * step_len      # seconds since this step last played
+                    hit = math.exp(-age * decay)
+                    lvl = max(lvl, hit)
+                    if i == 2:
+                        white = max(white, 0.4 * hit)          # the snare cracks white
+                frames.append(out(zc[i], lvl, white))
+            return frames
+
+        if self.effect == EffectType.CHARGE_UP:
+            p = (st / 3.2) % 1.0
+            frames = []
+            for i in range(4):
+                if p < 0.62:                               # charging, left to right
+                    fill = p / 0.62 * 4.0 - i
+                    lvl = 0.05 + 0.7 * max(0.0, min(1.0, fill))
+                    if 0.0 < fill < 1.0:                   # the charging front crackles
+                        lvl += 0.15 * math.sin(st * 40.0 + i * 2.0)
+                    frames.append(out(zc[i], lvl))
+                elif p < 0.70:                             # full charge: flash
+                    k = 1.0 - (p - 0.62) / 0.08
+                    frames.append(out(zc[i], 1.0, 0.6 * k))
+                else:                                      # drain
+                    frames.append(out(zc[i], 0.05 + 0.95 * math.exp(-(p - 0.70) * 14.0)))
+            return frames
+
+        # ECHO CHAMBER: each press flashes its zone, then echoes off the far side and back,
+        # every echo weaker and a little later than the one before.
+        now = time.perf_counter()
+        spd = max(0.2, self.speed)
+        gap = 0.32 / spd
+        levels = [0.05] * 4
+        whites = [0.0] * 4
+        for (t0, z) in self._shock_waves:
+            age = now - t0
+            if age > gap * 5:
+                continue
+            for k in range(5):
+                dt = age - k * gap
+                if dt < 0.0:
+                    break
+                zone = z if k % 2 == 0 else 3 - z
+                hit = (0.62 ** k) * math.exp(-dt * 9.0)
+                levels[zone] = min(1.0, levels[zone] + hit)
+                if k == 0:
+                    whites[zone] = max(whites[zone], 0.3 * hit)
+        return [out(zc[i], levels[i], whites[i]) for i in range(4)]
 
     def _compute_key_frame(self, st: float, bri: float) -> List[Tuple[int, int, int]]:
         """Keystroke effects: Shockwave, Typing Heat, Key Heatmap and Chameleon."""
