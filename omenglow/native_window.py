@@ -8,6 +8,9 @@ The window is created once and lives for the whole session:
   * Closing it hides it to the tray (or quits, if the user chose that in Settings).
   * The tray's "Open Studio" and a second launch of NYXCORE bring it back.
   * In --background mode it starts hidden.
+  * While it is hidden in the tray, the WebView2 browser behind it is shut down
+    (after a short delay) so its ~300 MB is given back, and rebuilt when the
+    window is opened again. Only the Python side (~60 MB) stays in memory.
 
 pywebview needs the GUI loop on the main thread, so `run()` blocks until the
 app quits. Everything else (Flask server, animation engine, tray) runs on
@@ -30,6 +33,11 @@ SHOW_EVENT_NAME = "Local\\NYXCORE.Studio.ShowWindow"
 EVENT_MODIFY_STATE = 0x0002
 SYNCHRONIZE = 0x00100000
 WAIT_OBJECT_0 = 0
+
+# How long the window must stay hidden before WebView2 is shut down. Short enough that the
+# memory comes back soon after closing to the tray, long enough that a quick close/reopen
+# doesn't have to reload the page.
+RELEASE_DELAY_S = 15.0
 
 
 def is_available() -> bool:
@@ -98,6 +106,10 @@ class StudioWindow:
         self._maximize_on_show = False
         self._quitting = False
         self._show_event_handle = None
+        # WebView2 shutdown while hidden (see _release_webview)
+        self._released = False
+        self._release_timer: Optional[threading.Timer] = None
+        self._release_lock = threading.Lock()
 
     # ----------------------------------------------------------- lifecycle
 
@@ -125,6 +137,9 @@ class StudioWindow:
 
         self._listen_for_second_instance()
         threading.Thread(target=self._exit_watcher, name="studio-exit-watcher", daemon=True).start()
+        if start_hidden:
+            # Started in the tray: don't keep a browser around that nobody is looking at.
+            self.window.events.loaded += self._release_if_still_hidden
 
         start_kwargs = dict(gui="edgechromium", debug=False)
         if self._storage_path:
@@ -140,6 +155,8 @@ class StudioWindow:
         """Bring the Studio window back (from the tray or a second launch)."""
         if not self.window or self._quitting:
             return
+        self._cancel_release()
+        self._restore_webview()
         try:
             self.window.show()
             if self._maximize_on_show:
@@ -158,12 +175,15 @@ class StudioWindow:
             self._visible = False
         except Exception as e:
             logger.warning("Could not hide Studio window: %s", e)
+            return
+        self._schedule_release()
 
     def quit(self):
         """Close the window for real, which ends the GUI loop and the app."""
         if self._quitting:
             return
         self._quitting = True
+        self._cancel_release()
         try:
             if self.window:
                 self.window.destroy()
@@ -193,6 +213,86 @@ class StudioWindow:
                 self.quit()
                 return
             time.sleep(0.25)
+
+    # ------------------------------------------- free WebView2 while hidden
+    #
+    # pywebview has no API to unload a hidden window's browser, so this reaches into its
+    # WinForms/EdgeChromium backend (pinned pywebview 6.x): the form keeps its WebView2
+    # control in form.browser.webview. Disposing that control closes the last WebView2
+    # controller, and the msedgewebview2 processes exit. Showing the window builds a new
+    # EdgeChrome browser on the same form, which loads the Studio URL again.
+    # If anything here fails, the window simply stays as it was (hidden, browser alive).
+
+    def _schedule_release(self):
+        with self._release_lock:
+            if self._release_timer:
+                self._release_timer.cancel()
+            self._release_timer = threading.Timer(RELEASE_DELAY_S, self._release_if_still_hidden)
+            self._release_timer.daemon = True
+            self._release_timer.start()
+
+    def _cancel_release(self):
+        with self._release_lock:
+            if self._release_timer:
+                self._release_timer.cancel()
+                self._release_timer = None
+
+    def _release_if_still_hidden(self, *_):
+        if self._visible or self._quitting or self._released:
+            return
+        self._release_webview()
+
+    def _on_gui_thread(self, fn):
+        """Run fn on the WinForms UI thread and wait for it."""
+        from System import Func, Type  # pythonnet, loaded by pywebview's WinForms backend
+
+        form = self.window.native
+
+        def _call():
+            fn(form)
+            return None
+
+        if form.InvokeRequired:
+            form.Invoke(Func[Type](_call))
+        else:
+            _call()
+
+    def _release_webview(self):
+        def _release(form):
+            if self._visible or self._released or form.Visible:
+                return
+            browser = getattr(form, "browser", None)
+            control = getattr(browser, "webview", None)
+            if control is None:
+                return
+            self._user_data_folder = browser.user_data_folder
+            form.Controls.Remove(control)
+            control.Dispose()
+            self._released = True
+
+        try:
+            self._on_gui_thread(_release)
+            if self._released:
+                logger.info("Studio hidden: WebView2 shut down to free memory")
+        except Exception as e:
+            logger.warning("Could not free WebView2 while hidden: %s", e)
+
+    def _restore_webview(self):
+        if not self._released:
+            return
+
+        def _restore(form):
+            from webview.platforms import edgechromium
+
+            browser = edgechromium.EdgeChrome(form, self.window, self._user_data_folder)
+            form.browser = browser
+            form.webview = browser.webview
+            self._released = False
+
+        try:
+            self._on_gui_thread(_restore)
+        except Exception as e:
+            logger.error("Could not rebuild WebView2: %s", e)
 
     # ------------------------------------------------------- win32 helpers
 
