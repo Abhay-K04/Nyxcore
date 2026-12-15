@@ -206,8 +206,8 @@
                         <RowDefinition Height="*" MinHeight="150" />
                     </Grid.RowDefinitions>
 
-                    <Border Style="{StaticResource NxCard}">
-                        <StackPanel>
+                    <Border x:Name="ChromaCard" Style="{StaticResource NxCard}">
+                        <StackPanel x:Name="ChromaBody">
                             <Grid Margin="0,0,0,10">
                                 <StackPanel x:Name="ColorTitle" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" />
                                 <TextBlock x:Name="ColorTarget" Text="Editing all zones" FontSize="12" Foreground="{StaticResource NxText3}"

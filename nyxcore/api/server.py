@@ -145,6 +145,17 @@ def studio_lists() -> dict:
 EXCLUSIVE_OWNERS = {e.value: owner for e, owner in EXCLUSIVE_EFFECTS.items()}
 
 
+def colors_locked_response():
+    """A 409 while an exclusive profile runs: its colours are part of the profile, like its effect."""
+    owner = exclusive_lock_owner()
+    if not owner:
+        return None
+    return jsonify({
+        "success": False, "locked": True, "zone_colors": engine.zone_colors,
+        "error": f"{owner} is an exclusive profile, so its colours are locked. Load another profile to change colours.",
+    }), 409
+
+
 def exclusive_lock_owner() -> Optional[str]:
     """The exclusive profile whose effect is running now, if any."""
     return EXCLUSIVE_OWNERS.get(engine.effect_name)
@@ -303,6 +314,9 @@ def handover_release():
 
 @app.route("/api/color/zone", methods=["POST"])
 def set_zone_color():
+    locked = colors_locked_response()
+    if locked:
+        return locked
     data = request.json or {}
     zone = int(data.get("zone", 0))
     r = int(data.get("r", 255))
@@ -320,6 +334,9 @@ def set_zone_color():
 
 @app.route("/api/color/all", methods=["POST"])
 def set_all_colors():
+    locked = colors_locked_response()
+    if locked:
+        return locked
     data = request.json or {}
     colors = data.get("colors", [])
     if colors and len(colors) >= 4:
