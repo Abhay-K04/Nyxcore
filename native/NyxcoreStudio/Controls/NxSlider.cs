@@ -38,6 +38,13 @@ public sealed class NxSlider : Grid
         set { _value = Math.Clamp(value, Minimum, Maximum); Layout(); }
     }
 
+    /// <summary>Locked sliders ignore pointer input and drop out of the Tab order.</summary>
+    public bool Locked
+    {
+        get => !IsHitTestVisible;
+        set { IsHitTestVisible = !value; _focus.IsTabStop = !value; }
+    }
+
     public Brush? TrackBrush
     {
         set

@@ -157,6 +157,7 @@ public sealed partial class MainWindow
             var palette = colors;
             chip.Click += async (_, _) =>
             {
+                if (_chromaLocked) { ColorChangeLocked(); return; }
                 await ApplyPalette(palette.Select(c => (int[])c.Clone()).ToList());
                 ClearActiveProfile();
                 Toast($"{name} palette applied");
@@ -168,10 +169,13 @@ public sealed partial class MainWindow
         BtnSurprise.Content = Ui.IconLabel(BtnSurprise, "sparkles", "Surprise me");
         BtnRandomColors.Click += async (_, _) =>
         {
+            if (_chromaLocked) { ColorChangeLocked(); return; }
             await ApplyPalette(GenerateHarmonicPalette());
             ClearActiveProfile();
         };
         BtnSurprise.Click += async (_, _) => await RandomizeFull();
+        // The card body ignores the pointer while locked; a tap on the card says why.
+        ChromaCard.Tapped += (_, _) => ColorChangeLocked();
 
         BtnSaveProfile.Content = Ui.IconLabel(BtnSaveProfile, "plus", "Save current");
         BtnSaveProfile.Click += (_, _) => OpenSaveProfileDialog();
@@ -209,6 +213,34 @@ public sealed partial class MainWindow
         if (owner.Length == 0 || name == _effect) return false;
         Toast($"{owner} is an exclusive profile, so its effect is locked. Load another profile to change effects.");
         return true;
+    }
+
+    // Exclusive profiles own their colours too: the Chroma card goes inactive while one runs.
+    private bool _chromaLocked;
+
+    private bool ColorChangeLocked()
+    {
+        if (!_chromaLocked) return false;
+        var owner = ExclusiveLockOwner();
+        Toast($"{(owner.Length > 0 ? owner : "This")} is an exclusive profile, so its colours are locked. Load another profile to change colours.");
+        return true;
+    }
+
+    private void SetChromaLocked(bool locked, string effect)
+    {
+        var owner = _exclusiveOwners.TryGetValue(effect, out var o) ? o : effect;
+        ToolTipService.SetToolTip(ChromaCard, locked ? $"{owner} uses its own colours. Load another profile to change colours." : null);
+        if (locked == _chromaLocked) return;
+        _chromaLocked = locked;
+        ChromaBody.Opacity = locked ? 0.42 : 1;
+        ChromaBody.IsHitTestVisible = !locked;
+        Wheel.IsTabStop = !locked;
+        HexInput.IsTabStop = !locked;
+        HexInput.IsReadOnly = locked;
+        SliderShade.Locked = locked;
+        BtnRandomColors.IsTabStop = !locked;
+        BtnSurprise.IsTabStop = !locked;
+        foreach (var chip in PaletteGrid.Children.OfType<Control>()) chip.IsTabStop = !locked;
     }
 
     // ================================================================= zones & colour
@@ -267,6 +299,7 @@ public sealed partial class MainWindow
 
     private void CommitHex()
     {
+        if (_chromaLocked) return;
         var c = Ui.ParseHex(HexInput.Text);
         if (c == null)
         {
@@ -288,6 +321,7 @@ public sealed partial class MainWindow
 
     private void ApplyRgbToSelectedZones(int r, int g, int b)
     {
+        if (ColorChangeLocked()) return;
         foreach (var z in _selectedZones) _zoneColors[z] = new[] { r, g, b };
         UpdateZoneSwatches();
         Keyboard.UpdateLighting(_zoneColors);
@@ -325,7 +359,7 @@ public sealed partial class MainWindow
 
     private async Task ApplyPalette(List<int[]> palette)
     {
-        if (palette.Count < 4) return;
+        if (palette.Count < 4 || ColorChangeLocked()) return;
         _zoneColors = palette;
         UpdateZoneSwatches();
         Keyboard.UpdateLighting(_zoneColors);
@@ -585,7 +619,7 @@ public sealed partial class MainWindow
             lt.Text = name;
             lt.TextTrimming = TextTrimming.CharacterEllipsis;
         }
-        BtnSurprise.Opacity = locked ? 0.42 : 1;
+        SetChromaLocked(locked, name);
         LibraryRefresh();
     }
 
