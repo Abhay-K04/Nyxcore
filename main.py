@@ -170,6 +170,14 @@ def run_studio(background: bool = False):
     )
     tray.start()
 
+    # While a fullscreen game runs: close the Studio window behind it and keep the engine's RAM small
+    from nyxcore import game_mode
+    game_mode.watcher = game_mode.GameMode(
+        close_studio=studio.close_ui if studio else None,
+        studio_pid=studio.ui_pid if studio else None,
+    )
+    game_mode.watcher.start()
+
     try:
         if studio:
             # The Studio wrapper owns the main thread until the app quits.
