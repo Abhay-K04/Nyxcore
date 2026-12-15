@@ -15,6 +15,7 @@ import threading
 import time
 from typing import Callable, Dict, List, Optional, Tuple
 
+from ..hardware import realtime
 from ..hardware.power import PowerMonitor, PowerStatus
 from ..hardware.shared_memory import SharedMemoryLighting
 
@@ -424,7 +425,10 @@ class AnimationEngine:
         self._last_ui_time: float = 0.0
         self._frame_dt: float = 1.0 / 30
         self.stats = {"frames": 0, "writes": 0, "skipped": 0, "dropped": 0,
-                      "write_ms_avg": 0.0, "write_ms_max": 0.0}
+                      "write_ms_avg": 0.0, "write_ms_max": 0.0,
+                      # Frame rate actually reached while animating, and frames that came
+                      # more than a frame late (the CPU was taken away, e.g. by a game)
+                      "fps_actual": 0.0, "late_frames": 0, "lag_ms_max": 0.0}
 
         # Transition Smoothing State
         self._last_rendered_frame: List[Tuple[int, int, int]] = [c for c in self.zone_colors]
@@ -561,6 +565,8 @@ class AnimationEngine:
             return
         self._active = True
         self._paused = False
+        # Keep the lighting on time while a fullscreen game runs (priority, no power throttling)
+        realtime.boost_process()
         self._thread = threading.Thread(target=self._run_loop, daemon=True, name="NyxcoreAnimation")
         self._thread.start()
         self._key_thread = threading.Thread(target=self._run_key_loop, daemon=True, name="NyxcoreKeyDetection")
@@ -592,6 +598,14 @@ class AnimationEngine:
         Checks st & 0x8000 (key currently held down) across dedicated per-key zones,
         ensuring keys illuminate strictly their own zone with zero cross-zone bleed.
         """
+        realtime.ThreadBoost(mmcss=False, priority=realtime.THREAD_PRIORITY_ABOVE_NORMAL)
+        sleeper = realtime.PreciseSleeper()
+        try:
+            self._key_loop(sleeper)
+        finally:
+            sleeper.close()
+
+    def _key_loop(self, sleeper):
         while self._active:
             if self._paused or self.effect not in KEY_EFFECTS:
                 time.sleep(0.04)
@@ -615,7 +629,7 @@ class AnimationEngine:
                             self._overdrive_heat = min(1.0, self._overdrive_heat + 0.18)
                         self._wake.set()
             # 125 Hz on AC, slower on battery (still well under a frame of lag)
-            time.sleep(self.pacing.key_poll_s)
+            sleeper.sleep(self.pacing.key_poll_s)
 
     def _register_press(self, zone: int, now: float):
         """Record one key press (a new press, not a held key) for the keystroke effects."""
@@ -695,9 +709,21 @@ class AnimationEngine:
             pass
 
     def _run_loop(self):
+        # Frame work gets MMCSS ("Games") and a high thread priority, and frames are paced on
+        # a high-resolution timer, so a game in front can't starve the lighting.
+        boost = realtime.ThreadBoost(mmcss=True)
+        pacer = realtime.FramePacer()
+        try:
+            self._render_loop(pacer)
+        finally:
+            pacer.close()
+            boost.release()
+
+    def _render_loop(self, pacer: "realtime.FramePacer"):
         start_time = time.perf_counter()
         last_frame = start_time
         prev_colors: Optional[List[Tuple[int, int, int]]] = None
+        st = self.stats
 
         while self._active:
             loop_start = time.perf_counter()
@@ -719,6 +745,7 @@ class AnimationEngine:
                 ols_colors = self._shm.read_current_colors()
                 if ols_colors:
                     self._push_ui(ols_colors, loop_start)
+                pacer.reset()
                 self._wake.wait(0.25)
                 continue
 
@@ -732,14 +759,17 @@ class AnimationEngine:
                 # Uses no CPU in between, so the processor can stay in deep idle states.
                 # If the preview is still behind (frame cap), catch it up sooner.
                 ui_behind = self._on_frame is not None and colors != self._last_ui_frame
+                pacer.reset()
                 self._wake.wait(1.0 / self.pacing.ui_fps if ui_behind else KEEPALIVE_S / 2)
                 continue
 
+            # Achieved frame rate while animating (smoothed over about a second)
+            st["fps_actual"] += (1.0 / self._frame_dt - st["fps_actual"]) * 0.05
             fps = self.pacing.transition_fps if transitioning else self.pacing.anim_fps
-            delay = (1.0 / fps) - (now - loop_start)
-            if delay > 0:
-                # High-resolution sleep (Python 3.11+); no busy-wait spinning.
-                time.sleep(delay)
+            # Sleep to the next frame deadline on a high-resolution timer; no busy-wait spinning.
+            pacer.wait(1.0 / fps)
+            st["late_frames"] = pacer.late
+            st["lag_ms_max"] = pacer.lag_max_ms
 
     def _ease(self, per_frame_at_30fps: float) -> float:
         """Convert a per-frame smoothing factor tuned at 30 fps into one for the current frame time."""
