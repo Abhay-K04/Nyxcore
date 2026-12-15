@@ -15,6 +15,8 @@ from typing import Optional, Callable
 
 import psutil
 
+from .realtime import helper_booster
+
 logger = logging.getLogger("nyxcore.handover")
 
 ntdll = ctypes.windll.ntdll
@@ -102,6 +104,9 @@ class OlsHandoverManager:
                         if not self._is_suspended or self._suspended_pid != pid:
                             logger.info("Watchdog detected unsuspended OLS (PID %d), enforcing NYXCORE control", pid)
                             self.take_control()
+                    # Keep the helper that writes our colours to the keyboard on time during games
+                    # (it can restart, so check each tick; a boosted PID is a no-op)
+                    helper_booster.ensure()
             except Exception as e:
                 logger.debug("Watchdog check error: %s", e)
             time.sleep(1.5)
@@ -221,6 +226,7 @@ class OlsHandoverManager:
         that the suspend count is reduced to 0 so OLS resumes immediately.
         """
         self._want_control = False
+        helper_booster.restore()
         pid = self._suspended_pid or self.get_ols_pid()
         if self._process_handle:
             try:

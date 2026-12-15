@@ -28,6 +28,7 @@ from typing import Dict, List, Optional, Tuple
 from flask import Flask, Response, jsonify, request
 
 from ..hardware.shared_memory import SharedMemoryLighting
+from ..hardware import realtime
 from ..hardware.handover import OlsHandoverManager, ControlOwner
 from ..effects.engine import (AnimationEngine, CUSTOM_PATTERNS, EFFECT_INFO, EVENT_DRIVEN_EFFECTS, EXCLUSIVE_EFFECTS,
                               EXCLUSIVE_EFFECT_NAMES, OWN_COLOR_EFFECTS, STUDIO_EFFECTS,
@@ -226,6 +227,7 @@ def get_perf():
                    "transition_ms": int(p.transition_s * 1000), "key_poll_ms": round(p.key_poll_s * 1000, 1),
                    "min_delta": p.min_delta, "preview_fps": p.ui_fps},
         "stats": {k: (round(v, 3) if isinstance(v, float) else v) for k, v in engine.stats.items()},
+        "realtime": dict(realtime.status),
     })
 
 

@@ -108,6 +108,7 @@ py -3.11 main.py --background
 - **Native Windows Studio**: A WinUI 3 app with Studio and Library tabs, a dark theme and the NYXCORE Orbitron wordmark. It closes itself 15 s after you hide it to the tray, so only the small engine stays in memory.
 - **Photorealistic Virtual Keyboard**: Interactive 3D keycaps with physical typing feedback, WASD cluster callout, and translucent underglow diffusion.
 - **Battery-aware pacing**: 60 fps on AC and on battery, 24 fps at 40% battery or less, 15 fps at 20% or in Battery Saver. Static lighting sleeps between changes.
+- **Smooth while gaming**: with a fullscreen game in front, Windows deprioritises and power-throttles background apps. NYXCORE opts out (above-normal priority, no EcoQoS throttling, MMCSS "Games" scheduling for the animation thread, high-resolution frame timer) and lifts OMEN's LightStudioHelper the same way while it drives the keyboard, so effects keep their speed. `tools/game_load_test.py` checks it under full CPU load.
 - **System Tray Integration**: Quiet background daemon with quick-access menu for switching profiles, taking control, or exiting.
 
 ---
@@ -229,6 +230,7 @@ Nyxcore/
 ├── tools/
 │   ├── build_studio.ps1        # Builds the native Studio (WinUI 3)
 │   ├── build_release.ps1       # Builds engine + Studio into dist\
+│   ├── game_load_test.py       # Frame rate under full CPU load (game stand-in)
 │   └── perf_probe.py           # Hardware write-cost probe
 ├── tests/                      # pytest (runs on any OS with stubs)
 ├── native/NyxcoreStudio/       # Native Studio: C#, .NET 8, WinUI 3 (Windows App SDK 1.8)
