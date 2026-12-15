@@ -216,15 +216,15 @@ public sealed class KeyboardView : UserControl
         };
         Grid.SetColumn(_touchpad, 1);
         _palmrest.Children.Add(_touchpad);
-        var badges = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 4, 0) };
-        badges.Children.Add(Badge(Diagonal(("#FF4500", 0), ("#B22222", 0.45), ("#181818", 0.46), ("#101010", 1)), "#66FF4500",
-            ("AMD", 5.5, "#FFFFFF"), ("RYZEN", 7, "#FFFFFF"), ("7000 SERIES 7", 4.5, "#FFA500")));
-        badges.Children.Add(Badge(Vertical(("#76B900", 0), ("#5E9400", 0.32), ("#141414", 0.33), ("#0D0D0D", 1)), "#6676B900",
-            ("NVIDIA", 5.5, "#000000"), ("GEFORCE RTX", 6, "#FFFFFF")));
-        badges.Children.Add(Badge(Vertical(("#1C2333", 0), ("#0E121A", 1)), "#4D00E5FF",
-            ("165Hz", 7.5, "#00E5FF"), ("REFRESH RATE", 4.5, "#8E96AB")));
-        Grid.SetColumn(badges, 2);
-        _palmrest.Children.Add(badges);
+        var badges = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 4, 0) };
+        // Spec badges: one shape for all three (brand accent bar, small maker line, bold product line).
+        badges.Children.Add(Badge("#FF5A1F", "AMD", "RYZEN 7"));
+        badges.Children.Add(Badge("#76B900", "NVIDIA", "GEFORCE RTX"));
+        badges.Children.Add(Badge("#00E5FF", "DISPLAY", "165 Hz"));
+        // On narrow windows the badges shrink as a group instead of running under the touchpad.
+        var badgeFit = new Viewbox { Child = badges, StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+        Grid.SetColumn(badgeFit, 2);
+        _palmrest.Children.Add(badgeFit);
         stack.Children.Add(_palmrest);
 
         Content = chassis;
@@ -362,32 +362,62 @@ public sealed class KeyboardView : UserControl
         return g;
     }
 
-    private static Border Badge(Brush bg, string border, params (string Text, double Size, string Color)[] lines)
+    /// <summary>
+    /// A palm-rest spec badge: dark glass plate with a glowing accent bar on the left, the maker in
+    /// small spaced caps over the product in bold caps. Fixed height and normal line metrics, so no
+    /// line is ever clipped.
+    /// </summary>
+    private static Border Badge(string accent, string maker, string product)
     {
-        var sp = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
-        foreach (var (text, size, color) in lines)
+        var a = Ui.Hex(accent);
+        var grid = new Grid { ColumnSpacing = 6 };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var bar = new Border
         {
-            sp.Children.Add(new TextBlock
-            {
-                Text = text,
-                FontSize = size,
-                FontWeight = FontWeights.Black,
-                FontFamily = Ui.Font("NxFontMono"),
-                Foreground = Ui.Solid(color),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                LineHeight = size + 1,
-                LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
-                CharacterSpacing = 40,
-            });
-        }
+            Width = 3,
+            CornerRadius = new CornerRadius(1.5),
+            Margin = new Thickness(0, 4, 0, 4),
+            Background = Vertical((accent, 0), ("#" + "99" + accent.TrimStart('#'), 1)),
+        };
+        grid.Children.Add(bar);
+
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 0 };
+        text.Children.Add(new TextBlock
+        {
+            Text = maker,
+            FontSize = 7,
+            FontWeight = FontWeights.Bold,
+            FontFamily = Ui.Font("NxFontDisplay"),
+            CharacterSpacing = 180,
+            Foreground = new SolidColorBrush(a),
+            TextLineBounds = TextLineBounds.Tight,
+            Margin = new Thickness(0, 0, 0, 3),
+        });
+        text.Children.Add(new TextBlock
+        {
+            Text = product,
+            FontSize = 9.5,
+            FontWeight = FontWeights.Black,
+            FontFamily = Ui.Font("NxFontDisplay"),
+            CharacterSpacing = 50,
+            Foreground = Ui.Solid("#F2F5FA"),
+            TextLineBounds = TextLineBounds.Tight,
+        });
+        Grid.SetColumn(text, 1);
+        grid.Children.Add(text);
+
         return new Border
         {
-            Background = bg,
-            BorderBrush = Ui.Solid(border),
+            Height = 26,
+            MinWidth = 64,
+            Background = Vertical(("#1E2331", 0), ("#0F121A", 1)),
+            BorderBrush = Diagonal(("#" + "80" + accent.TrimStart('#'), 0), ("#1FFFFFFF", 0.55), ("#14FFFFFF", 1)),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(3),
-            Padding = new Thickness(5, 3, 5, 3),
-            Child = sp,
+            CornerRadius = new CornerRadius(4),
+            Padding = new Thickness(5, 0, 8, 0),
+            Child = grid,
             VerticalAlignment = VerticalAlignment.Center,
         };
     }
