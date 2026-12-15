@@ -109,6 +109,7 @@ py -3.11 main.py --background
 - **Photorealistic Virtual Keyboard**: Interactive 3D keycaps with physical typing feedback, WASD cluster callout, and translucent underglow diffusion.
 - **Battery-aware pacing**: 60 fps on AC and on battery, 24 fps at 40% battery or less, 15 fps at 20% or in Battery Saver. Static lighting sleeps between changes.
 - **Smooth while gaming**: with a fullscreen game in front, Windows deprioritises and power-throttles background apps. NYXCORE opts out (above-normal priority, no EcoQoS throttling, MMCSS "Games" scheduling for the animation thread, high-resolution frame timer) and lifts OMEN's LightStudioHelper the same way while it drives the keyboard, so effects keep their speed. `tools/game_load_test.py` checks it under full CPU load.
+- **Light on RAM while gaming**: when a fullscreen game is in front, NYXCORE closes the Studio window's process (reopen it from the tray) and hands the engine's idle memory back to Windows, once a minute while the game runs. The lighting keeps running at full speed.
 - **System Tray Integration**: Quiet background daemon with quick-access menu for switching profiles, taking control, or exiting.
 
 ---

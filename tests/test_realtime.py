@@ -115,3 +115,36 @@ def test_holds_60fps_with_every_core_busy():
     frames = len(shm.real_writes)
     assert frames >= 0.85 * 60 * 3.0, frames
     assert e.stats["fps_actual"] > 50
+
+
+def test_game_mode_closes_studio_and_trims_while_a_game_runs():
+    from nyxcore.game_mode import GameMode
+    state = {"game": False, "front": 999}
+    calls = {"close": 0, "trim": 0}
+    gm = GameMode(close_studio=lambda: calls.__setitem__("close", calls["close"] + 1) or True,
+                  studio_pid=lambda: 42, detect=lambda: state["game"], front_pid=lambda: state["front"],
+                  trim=lambda: calls.__setitem__("trim", calls["trim"] + 1), trim_every_s=60)
+    gm.tick(0)
+    assert not gm.active
+    state["game"] = True
+    gm.tick(2)              # one sighting is not enough (alt-tab)
+    assert not gm.active and calls == {"close": 0, "trim": 0}
+    gm.tick(4)
+    assert gm.active and calls == {"close": 1, "trim": 1}
+    gm.tick(30)
+    assert calls["trim"] == 1
+    gm.tick(70)             # trims again every minute, Studio closed only once
+    assert calls == {"close": 1, "trim": 2}
+    state["game"] = False
+    gm.tick(72)
+    assert not gm.active
+
+
+def test_game_mode_ignores_our_own_fullscreen_studio():
+    from nyxcore.game_mode import GameMode
+    calls = []
+    gm = GameMode(close_studio=lambda: calls.append("close"), studio_pid=lambda: 42,
+                  detect=lambda: True, front_pid=lambda: 42, trim=lambda: calls.append("trim"))
+    for t in range(5):
+        gm.tick(t * 2)
+    assert not gm.active and calls == []

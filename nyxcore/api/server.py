@@ -28,6 +28,7 @@ from typing import Dict, List, Optional, Tuple
 from flask import Flask, Response, jsonify, request
 
 from ..hardware.shared_memory import SharedMemoryLighting
+from .. import game_mode
 from ..hardware import realtime
 from ..hardware.handover import OlsHandoverManager, ControlOwner
 from ..effects.engine import (AnimationEngine, CUSTOM_PATTERNS, EFFECT_INFO, EVENT_DRIVEN_EFFECTS, EXCLUSIVE_EFFECTS,
@@ -228,6 +229,8 @@ def get_perf():
                    "min_delta": p.min_delta, "preview_fps": p.ui_fps},
         "stats": {k: (round(v, 3) if isinstance(v, float) else v) for k, v in engine.stats.items()},
         "realtime": dict(realtime.status),
+        "game_mode": bool(game_mode.watcher and game_mode.watcher.active),
+        "memory_mb": round(game_mode.memory_mb(), 1),
     })
 
 

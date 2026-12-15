@@ -164,6 +164,16 @@ class WinUIStudio:
                 except Exception:
                     pass
 
+    def close_ui(self) -> bool:
+        """Close the Studio window's process (NYXCORE keeps running; the tray reopens it)."""
+        with self._lock:
+            if self._quitting or not self._ui_alive():
+                return False
+            return _set_named_event(UI_QUIT_EVENT)
+
+    def ui_pid(self) -> Optional[int]:
+        return self._proc.pid if self._ui_alive() else None
+
     # ------------------------------------------------------------ helpers
 
     def _ui_alive(self) -> bool:
