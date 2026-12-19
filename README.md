@@ -58,14 +58,17 @@ Official gaming hub software suites often consume over **1 GB of system RAM** ac
 
 ## How to Install & Run (Current Release)
 
-### Method 1: Built release (no Python needed)
+### Method 1: Installer (recommended)
 
-1. Build it once (see [Building from Source](#building-from-source)), or copy a built `dist\` folder. It holds `NYXCORE.exe` and `studio\NyxcoreStudio.exe`, which must stay together.
-2. Run `py -3.11 setup_shortcuts.py` to add Desktop and Start Menu shortcuts, or pin `dist\NYXCORE.exe` to the taskbar.
-3. Launch `NYXCORE.exe`. It takes over the keyboard from OMEN Light Studio and opens the Studio.
-4. In the Studio's top bar: **NYXCORE / Light Studio** switches who drives the keyboard, **Hide to tray** keeps the lighting running from the tray, and **Quit** hands the keyboard back to OMEN Light Studio and exits. Start-with-Windows and close-to-tray are in **Settings**.
+1. Download `NYXCORE-Setup-<version>.exe` (or build it, see [Building from Source](#building-from-source)) and run it. It installs for your Windows account only, so it needs no administrator rights; choose "all users" on its first page if you want that instead.
+2. Launch **NYXCORE** from the Start menu (or the desktop icon). It takes over the keyboard from OMEN Light Studio and opens the Studio.
+3. In the Studio's top bar: **NYXCORE / Light Studio** switches who drives the keyboard, **Hide to tray** keeps the lighting running from the tray, and **Quit** hands the keyboard back to OMEN Light Studio and exits. Start-with-Windows and close-to-tray are in **Settings**.
 
-An installer that bundles both parts is planned.
+Upgrading: run the newer installer. It quits a running NYXCORE cleanly first (the keyboard goes back to OMEN Light Studio for a moment) and keeps your profiles and settings.
+
+Uninstalling: **Settings > Apps > NYXCORE > Uninstall**. It quits NYXCORE the same way, removes its Start-with-Windows entry, and asks whether to delete your profiles and settings too (they are kept by default).
+
+You can also run a built `dist\` folder directly: `NYXCORE.exe` and `studio\NyxcoreStudio.exe` must stay together.
 
 ---
 
@@ -171,7 +174,6 @@ NYXCORE has two parts:
 - Settings and profiles stay in `%APPDATA%\OmenFLUX` (and `%APPDATA%\OmenGlow\profiles`) from before the rename, so nothing is lost.
 
 ### Planned
-- [ ] **Installer** that ships the engine and the Studio together.
 - [ ] **WASAPI Audio Loopback Visualizer**: Direct Windows Core Audio capture for real-time sound-reactive spectrum visualization.
 - [ ] **External Peripheral Support (OpenRGB Integration)**: Synchronize lighting with external USB keyboards and mice.
 - [ ] **Per-Key RGB Mapping**: Expanded LED array support for flagship OMEN models featuring 100+ addressable keys.
@@ -216,6 +218,15 @@ powershell -ExecutionPolicy Bypass -File tools\build_release.ps1
 
 This produces `dist\NYXCORE.exe` and `dist\studio\NyxcoreStudio.exe`. To build only the Studio, run `tools\build_studio.ps1` (output: `build\studio\`).
 
+To build the installer as well, install [Inno Setup 6](https://jrsoftware.org/isinfo.php) (`winget install JRSoftware.InnoSetup`) and run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\build_installer.ps1            # builds dist\ first
+powershell -ExecutionPolicy Bypass -File tools\build_installer.ps1 -SkipBuild # reuse the current dist\
+```
+
+The installer is `dist\NYXCORE-Setup-<version>.exe`; its version comes from `nyxcore\__init__.py`. The script is `installer\NYXCORE.iss`.
+
 ---
 
 ## Project Structure
@@ -223,14 +234,16 @@ This produces `dist\NYXCORE.exe` and `dist\studio\NyxcoreStudio.exe`. To build o
 ```text
 Nyxcore/
 ├── main.py                     # Entry point & CLI (starts engine, API, tray and the Studio)
-├── setup_shortcuts.py          # Windows Desktop, Start Menu & Registry setup
+├── setup_shortcuts.py          # Shortcuts for a dist\ folder run without the installer
 ├── NYXCORE.spec                # PyInstaller build of the engine
 ├── requirements.txt            # Python dependencies
 ├── LICENSE                     # MIT License
 ├── docs/images/                # Screenshots
+├── installer/NYXCORE.iss       # Inno Setup installer script (+ wizard images)
 ├── tools/
 │   ├── build_studio.ps1        # Builds the native Studio (WinUI 3)
 │   ├── build_release.ps1       # Builds engine + Studio into dist\
+│   ├── build_installer.ps1     # Builds dist\NYXCORE-Setup-<version>.exe
 │   ├── game_load_test.py       # Frame rate under full CPU load (game stand-in)
 │   └── perf_probe.py           # Hardware write-cost probe
 ├── tests/                      # pytest (runs on any OS with stubs)
