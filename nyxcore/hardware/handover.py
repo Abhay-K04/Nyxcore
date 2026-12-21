@@ -59,7 +59,7 @@ class ControlOwner(Enum):
 class OlsHandoverManager:
     """Manages control handover between OMEN Light Studio and NYXCORE."""
 
-    def __init__(self, on_state_changed: Optional[Callable[[ControlOwner], None]] = None):
+    def __init__(self, on_state_changed: Optional[Callable[[ControlOwner], None]] = None, shm=None):
         self._current_owner: ControlOwner = ControlOwner.OLS
         self._suspended_pid: Optional[int] = None
         self._process_handle: Optional[int] = None
@@ -71,6 +71,13 @@ class OlsHandoverManager:
 
         self._watchdog_active: bool = False
         self._watchdog_thread: Optional[threading.Thread] = None
+
+        # Light Studio's own lighting frame, kept while NYXCORE drives the keyboard and put
+        # back on release. Light Studio only rewrites the buffer when its lighting changes,
+        # so without this a static Light Studio profile stays stuck on NYXCORE's last frame.
+        self._shm = shm
+        self._ols_frame: Optional[bytes] = None
+        self._remember_ols_frame()  # before NYXCORE writes anything
 
         # Register safety exit handler to guarantee OLS is resumed on exit
         atexit.register(self.ensure_ols_resumed)
@@ -180,6 +187,7 @@ class OlsHandoverManager:
             self._process_handle = h_proc
             self._suspended_pid = pid
             self._is_suspended = True
+            self._remember_ols_frame()
             self._current_owner = ControlOwner.NYXCORE
             logger.info("Successfully took control from OLS (PID %d suspended)", pid)
 
@@ -228,6 +236,9 @@ class OlsHandoverManager:
         self._want_control = False
         helper_booster.restore()
         pid = self._suspended_pid or self.get_ols_pid()
+        # Light Studio's lighting goes back first, so the keyboard switches at once even if
+        # Light Studio has nothing new to write once it runs again.
+        self._restore_ols_frame()
         if self._process_handle:
             try:
                 ntdll.NtResumeProcess(self._process_handle)
@@ -256,6 +267,28 @@ class OlsHandoverManager:
         if self._on_state_changed:
             self._on_state_changed(self._current_owner)
         return self._current_owner == ControlOwner.OLS
+
+    def _remember_ols_frame(self):
+        """Keep the frame in the buffer if Light Studio wrote it (not NYXCORE)."""
+        if self._shm is None:
+            return
+        try:
+            frame = self._shm.read_raw()
+        except Exception:
+            return
+        if frame and frame != self._shm.last_payload:
+            self._ols_frame = frame
+
+    def _restore_ols_frame(self):
+        if self._shm is None:
+            return
+        try:
+            if self._ols_frame and self._shm.write_raw(self._ols_frame):
+                logger.info("Put OMEN Light Studio's lighting back")
+            # The buffer now holds someone else's frame: NYXCORE's next frame must be written.
+            self._shm.forget_last_write()
+        except Exception as e:
+            logger.debug("Couldn't put Light Studio's lighting back: %s", e)
 
     def ensure_ols_resumed(self):
         """Safety cleanup: ensures OLS is never left suspended if NYXCORE quits."""

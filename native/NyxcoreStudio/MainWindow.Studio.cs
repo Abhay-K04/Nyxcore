@@ -196,7 +196,7 @@ public sealed partial class MainWindow
 
         UpdateZonePillStyles();
         UpdateZoneSwatches();
-        SetView(Settings.Get("view", "studio") == "library" ? "library" : "studio");
+        SetView("studio");  // always open on the Studio tab
     }
 
     // ================================================================= exclusive lock

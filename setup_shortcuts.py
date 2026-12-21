@@ -100,12 +100,8 @@ def create_windows_shortcuts():
                     winreg.SetValueEx(key, "NYXCORE", 0, winreg.REG_SZ, run_cmd)
                     print(f"[OK] Registered Windows Startup: {run_cmd}")
                 else:
-                    for name in ("NYXCORE", "OmenFLUX"):
-                        try:
-                            winreg.DeleteValue(key, name)
-                        except Exception:
-                            pass
-                    print(f"[OK] Windows Startup is OFF (preserved user setting)")
+                    # Never turn it off from here: only NYXCORE's Settings switch does that.
+                    print(f"[OK] Windows Startup left as it is")
             except Exception:
                 pass
     except Exception as e:

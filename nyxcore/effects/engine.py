@@ -559,12 +559,13 @@ class AnimationEngine:
             self.zone_colors = [color] * 4
             self.trigger_transition()
 
-    def start(self):
-        """Start the animation loop and dedicated high-frequency key detection thread."""
+    def start(self, paused: bool = False):
+        """Start the animation loop and dedicated high-frequency key detection thread.
+        paused: start without writing to the keyboard (OMEN Light Studio is in control)."""
         if self._active:
             return
         self._active = True
-        self._paused = False
+        self._paused = paused
         # Keep the lighting on time while a fullscreen game runs (priority, no power throttling)
         realtime.boost_process()
         self._thread = threading.Thread(target=self._run_loop, daemon=True, name="NyxcoreAnimation")

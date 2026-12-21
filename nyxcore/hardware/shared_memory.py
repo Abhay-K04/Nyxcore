@@ -34,6 +34,8 @@ class SharedMemoryLighting:
         self._last_written_time: float = 0.0
         # True when the last write_colors call skipped the write (nothing visible changed)
         self.last_skipped: bool = False
+        # The exact bytes of NYXCORE's last write, to tell our frames from OMEN Light Studio's
+        self.last_payload: Optional[bytes] = None
 
     def _ensure_open(self) -> bool:
         if self._shm is not None:
@@ -188,9 +190,72 @@ class SharedMemoryLighting:
             self._shm.flush()
             self._last_written_colors = [c for c in colors]
             self._last_written_time = now
+            self.last_payload = payload
             return True
         except Exception:
             return False
         finally:
             if acquired and h_mutex:
                 kernel32.ReleaseMutex(h_mutex)
+    # ------------------------------------------------------------------ raw frames
+
+    def read_raw(self, timeout_ms: int = 100) -> Optional[bytes]:
+        """The JSON payload currently in the buffer, exactly as its writer left it.
+        None if it can't be read safely (buffer missing, mutex busy, not a lighting frame)."""
+        if not self._ensure_open():
+            return None
+        h_mutex = self._get_mutex()
+        acquired = False
+        if h_mutex:
+            if kernel32.WaitForSingleObject(h_mutex, timeout_ms) != WAIT_OBJECT_0:
+                return None
+            acquired = True
+        try:
+            self._shm.seek(0)
+            length = struct.unpack("<I", self._shm.read(4))[0]
+            if not 0 < length < 2048:
+                return None
+            payload = self._shm.read(length)
+        except Exception:
+            return None
+        finally:
+            if acquired and h_mutex:
+                kernel32.ReleaseMutex(h_mutex)
+        return payload if is_lighting_payload(payload) else None
+
+    def write_raw(self, payload: bytes, timeout_ms: int = 100) -> bool:
+        """Put a payload from read_raw back into the buffer (LightStudioHelper shows it on its next read)."""
+        if not payload or not self._ensure_open():
+            return False
+        h_mutex = self._get_mutex()
+        acquired = False
+        if h_mutex:
+            if kernel32.WaitForSingleObject(h_mutex, timeout_ms) != WAIT_OBJECT_0:
+                return False
+            acquired = True
+        try:
+            self._shm.seek(0)
+            self._shm.write(struct.pack("<I", len(payload)))
+            self._shm.write(payload)
+            self._shm.flush()
+            return True
+        except Exception:
+            return False
+        finally:
+            if acquired and h_mutex:
+                kernel32.ReleaseMutex(h_mutex)
+
+    def forget_last_write(self):
+        """Someone else wrote the buffer: make the next write_colors go through even if unchanged."""
+        self._last_written_colors = None
+        self._last_written_time = 0.0
+
+
+def is_lighting_payload(payload: bytes) -> bool:
+    """True if the bytes are a 4-zone lighting frame (JSON with four FourZoneColors)."""
+    try:
+        data = json.loads(payload.decode("ascii"))
+        zones = data.get("FourZoneColors")
+        return isinstance(zones, list) and len(zones) == 4
+    except Exception:
+        return False

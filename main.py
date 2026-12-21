@@ -81,7 +81,7 @@ def run_studio(background: bool = False):
         print("[INFO] NYXCORE is already running. Showing its Studio window...")
         return
 
-    from nyxcore.api.server import start_server, stop_server, app_state, handover, engine, profiles_mgr, state_mgr, apply_effect_by_name, profile_slots, API_TOKEN
+    from nyxcore.api.server import start_server, stop_server, request_exit, app_state, handover, engine, profiles_mgr, state_mgr, apply_effect_by_name, profile_slots, API_TOKEN
     from nyxcore.tray import OmenSystemTray
 
     # Start Flask API & animation engine in background thread (starts with default control)
@@ -108,7 +108,8 @@ def run_studio(background: bool = False):
             port=port,
             token=API_TOKEN,
             should_exit=lambda: app_state.should_exit,
-            request_exit=lambda: setattr(app_state, "should_exit", True),
+            request_exit=request_exit,
+            exit_event=app_state.exit_event,
             close_to_tray=lambda: bool(state_mgr.state.get("close_to_tray", True)),
         )
 
@@ -154,7 +155,8 @@ def run_studio(background: bool = False):
             profile_slots.use(prof.name)
 
     def on_tray_exit():
-        app_state.should_exit = True
+        # Hands the keyboard back to OMEN Light Studio right away, then lets the rest close.
+        request_exit()
 
     # `main.py --quit` sets this named event: quit exactly like Quit in the tray menu.
     _listen_for_quit_request(on_tray_exit)
@@ -186,7 +188,7 @@ def run_studio(background: bool = False):
             if not background:
                 _show_studio_missing()
             while not app_state.should_exit:
-                time.sleep(1.0)
+                app_state.exit_event.wait(1.0)
     except KeyboardInterrupt:
         pass
     finally:
