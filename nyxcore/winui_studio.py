@@ -110,6 +110,7 @@ class WinUIStudio:
         should_exit: Callable[[], bool],
         request_exit: Callable[[], None],
         close_to_tray: Callable[[], bool],
+        exit_event: Optional[threading.Event] = None,
     ):
         self.exe_path = exe_path
         self.port = port
@@ -117,6 +118,7 @@ class WinUIStudio:
         self._should_exit = should_exit
         self._request_exit = request_exit
         self._close_to_tray = close_to_tray
+        self._exit_event = exit_event
         self._proc: Optional[subprocess.Popen] = None
         self._lock = threading.Lock()
         self._quitting = False
@@ -131,7 +133,10 @@ class WinUIStudio:
             self.show()
         try:
             while not self._should_exit():
-                time.sleep(0.25)
+                if self._exit_event is not None:
+                    self._exit_event.wait(0.25)
+                else:
+                    time.sleep(0.25)
         finally:
             self.quit()
 

@@ -270,7 +270,17 @@ public sealed partial class MainWindow : Window
 
     private async Task QuitApp()
     {
-        try { await _api.PostAsync("/api/app/quit"); } catch { }
+        // Gone from the screen at once; the engine hands the keyboard back to OMEN Light Studio
+        // before it answers, then this process exits.
+        _hidden = true;
+        DisconnectStream();
+        try { _appWindow.Hide(); } catch { }
+        try
+        {
+            var quit = _api.PostAsync("/api/app/quit");
+            await Task.WhenAny(quit, Task.Delay(TimeSpan.FromSeconds(4)));
+        }
+        catch { }
         ExitNow();
     }
 
@@ -552,7 +562,6 @@ public sealed partial class MainWindow : Window
         LibraryView.Visibility = library ? Visibility.Visible : Visibility.Collapsed;
         SetSegment(TabStudio, !library, accentIcon: true);
         SetSegment(TabLibrary, library, accentIcon: true);
-        Settings.Set("view", view);
         if (library)
         {
             if (!_libLoaded) _ = LoadLibrary();

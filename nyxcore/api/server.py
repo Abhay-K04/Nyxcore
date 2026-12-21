@@ -37,7 +37,7 @@ from ..effects.engine import (AnimationEngine, CUSTOM_PATTERNS, EFFECT_INFO, EVE
 from ..effects.custom import CustomEffectError, CustomEffectManager
 from ..profiles.manager import BUILTIN_PRESET_NAMES, DEFAULT_PRESETS, LIBRARY_PRESET_NAMES, Profile, ProfileManager
 from ..recents import RecentSlots
-from ..state import StateManager
+from ..state import StateManager, OWNER_OLS
 
 # Silence standard werkzeug HTTP request logs for ultra-clean console output
 log = logging.getLogger('werkzeug')
@@ -95,6 +95,8 @@ latest_colors: List[Tuple[int, int, int]] = [(255, 0, 80), (0, 200, 255), (140, 
 class AppState:
     def __init__(self):
         self.should_exit: bool = False
+        # Set together with should_exit, so whoever waits for the quit wakes at once
+        self.exit_event = threading.Event()
 
 app_state = AppState()
 
@@ -103,7 +105,7 @@ def on_handover_state_changed(owner: ControlOwner):
     broadcast_sse({"type": "owner", "owner": owner.value})
 
 
-handover = OlsHandoverManager(on_state_changed=on_handover_state_changed)
+handover = OlsHandoverManager(on_state_changed=on_handover_state_changed, shm=shm)
 
 
 def on_engine_frame(colors: List[Tuple[int, int, int]]):
@@ -195,7 +197,7 @@ def broadcast_sse(data: dict):
 @app.route("/api/exit", methods=["POST"])
 @app.route("/api/app/quit", methods=["POST"])
 def api_exit():
-    app_state.should_exit = True
+    request_exit()
     return jsonify({"status": "exiting"})
 
 
@@ -664,12 +666,13 @@ def start_server(port: int = 54321):
     engine.speed = float(state_mgr.state.get("speed", 1.0))
     engine.brightness = float(state_mgr.state.get("brightness", 1.0))
 
-    engine.start()
-
-    # 4. Restore control ownership (defaults to NYXCORE from the start; older
-    #    builds saved it under the app's former names)
-    saved_owner = state_mgr.state.get("owner", "NYXCORE")
-    if saved_owner in ("NYXCORE", "OmenFLUX", "OmenPulse", "OmenGlow"):
+    # 4. Restore control ownership: whoever had the keyboard when NYXCORE last ran
+    #    (older builds saved NYXCORE under the app's former names). The engine starts
+    #    paused: no NYXCORE frame reaches the keyboard while Light Studio has it.
+    saved_owner = state_mgr.state.get("owner", OWNER_OLS)
+    nyxcore_owns = saved_owner in ("NYXCORE", "OmenFLUX", "OmenPulse", "OmenGlow")
+    engine.start(paused=True)
+    if nyxcore_owns:
         # Hardware WMI BIOS pre-initialization (if elevated) to prevent static freeze on cold boot
         try:
             from ..hardware.wmi_bios import WmiBiosLighting
@@ -682,20 +685,47 @@ def start_server(port: int = 54321):
         handover.take_control()
         engine.resume()
     else:
-        engine.pause()
         handover.handover_to_ols()
 
-    # 5. Sync autostart on Windows boot if user configured it
-    if state_mgr.state.get("autostart", False):
-        state_mgr.set_autostart(True)
-    else:
-        state_mgr.set_autostart(False)
+    # 5. Keep Start with Windows as the user left it (only the Settings switch turns it off)
+    state_mgr.sync_autostart()
 
     app.run(host="127.0.0.1", port=port, threaded=True, use_reloader=False)
 
 
+_release_lock = threading.Lock()
+_released = False
+
+
+def release_lighting():
+    """Stop the effects and give the keyboard back to OMEN Light Studio, once.
+
+    Runs first when NYXCORE quits (before the Studio window and the tray close), so the
+    keyboard switches the moment Quit is chosen instead of after the rest has shut down.
+    """
+    global _released
+    with _release_lock:
+        if _released:
+            return
+        _released = True
+        try:
+            engine.stop()
+        except Exception as e:
+            print(f"[WARN] Stopping the effects on quit: {e}")
+        try:
+            handover.handover_to_ols()
+        except Exception as e:
+            print(f"[WARN] Handing the keyboard back on quit: {e}")
+
+
+def request_exit():
+    """Quit NYXCORE (tray Exit, the Studio's Quit, `NYXCORE.exe --quit`): lighting first, then the rest."""
+    release_lighting()
+    app_state.should_exit = True
+    app_state.exit_event.set()
+
+
 def stop_server():
     """Clean exit."""
-    engine.stop()
-    handover.handover_to_ols()
+    release_lighting()
     shm.close()
