@@ -84,10 +84,14 @@ def run_studio(background: bool = False):
     from nyxcore.api.server import start_server, stop_server, request_exit, app_state, handover, engine, profiles_mgr, state_mgr, apply_effect_by_name, profile_slots, API_TOKEN
     from nyxcore.tray import OmenSystemTray
 
-    # Start Flask API & animation engine in background thread (starts with default control)
+    # Start with Windows: that entry launches with --background, and at sign-in NYXCORE drives
+    # the keyboard whoever had it last. Any other launch restores the last owner.
+    windows_startup = background and state_mgr.is_autostart_registered()
+
+    # Start Flask API & animation engine in background thread
     def run_server_safe():
         try:
-            start_server(port=port)
+            start_server(port=port, take_control=windows_startup)
         except Exception as e:
             import traceback
             appdata = os.getenv("APPDATA") or os.path.expanduser("~")

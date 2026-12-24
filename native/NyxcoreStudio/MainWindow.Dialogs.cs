@@ -266,7 +266,7 @@ public sealed partial class MainWindow
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var text = new StackPanel { Spacing = 2 };
         text.Children.Add(new TextBlock { Text = "Start with Windows", FontWeight = FontWeights.SemiBold, FontSize = 13.5, Foreground = Ui.Res("NxText") });
-        text.Children.Add(new TextBlock { Text = "Runs quietly in the tray at sign-in and restores your last lighting.", FontSize = 12, Foreground = Ui.Res("NxText3"), TextWrapping = TextWrapping.Wrap });
+        text.Children.Add(new TextBlock { Text = "Runs quietly in the tray at sign-in and takes control of the keyboard with your last lighting.", FontSize = 12, Foreground = Ui.Res("NxText3"), TextWrapping = TextWrapping.Wrap });
         row.Children.Add(text);
         var toggle = new ToggleSwitch { IsOn = _autostart, OnContent = "", OffContent = "", MinWidth = 0, VerticalAlignment = VerticalAlignment.Center };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(toggle, "Start with Windows");

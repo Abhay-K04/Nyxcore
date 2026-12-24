@@ -29,6 +29,15 @@ THREAD_SUSPEND_RESUME = 0x0002
 # OMEN Light Studio's packaged app (family name + application id from its manifest).
 OLS_APP_URI = r"shell:AppsFolder\AD2F1837.OMENLightStudio_v10z8vjag6ke6!AD2F1837.OMENLightStudio"
 
+WATCHDOG_INTERVAL_S = 1.5
+# Light Studio often starts after NYXCORE at sign-in: look more often at first, so its lighting
+# hardly gets to show before NYXCORE's is back.
+WATCHDOG_STARTUP_INTERVAL_S = 0.4
+WATCHDOG_STARTUP_S = 120.0
+# A Light Studio that is still starting is left to run until LightStudioHelper (which puts the
+# colours on the keyboard) is up, or for this long if the helper never shows.
+OLS_STARTUP_GRACE_S = 20.0
+
 
 def resume_all_ols_threads(pid: int) -> bool:
     """Ensure all threads of the OLS process have their suspend count decremented to 0."""
@@ -68,6 +77,8 @@ class OlsHandoverManager:
         # True while the user wants NYXCORE to drive the keyboard. The watchdog only
         # re-suspends Light Studio in that case, so a release is never undone by it.
         self._want_control: bool = False
+        # Taking and releasing control never overlap (watchdog, tray and API threads)
+        self._control_lock = threading.RLock()
 
         self._watchdog_active: bool = False
         self._watchdog_thread: Optional[threading.Thread] = None
@@ -102,21 +113,38 @@ class OlsHandoverManager:
         """Polls periodically to ensure LightStudio-background remains suspended
         while NYXCORE owns control, especially when OLS spawns late after Windows boot.
         """
+        started = time.monotonic()
         while self._watchdog_active:
             try:
                 if self._want_control:
-                    pid = self.get_ols_pid()
-                    if pid:
-                        # OLS process exists: ensure it is suspended
-                        if not self._is_suspended or self._suspended_pid != pid:
-                            logger.info("Watchdog detected unsuspended OLS (PID %d), enforcing NYXCORE control", pid)
-                            self.take_control()
+                    self._enforce_control()
                     # Keep the helper that writes our colours to the keyboard on time during games
                     # (it can restart, so check each tick; a boosted PID is a no-op)
                     helper_booster.ensure()
             except Exception as e:
                 logger.debug("Watchdog check error: %s", e)
-            time.sleep(1.5)
+            starting = time.monotonic() - started < WATCHDOG_STARTUP_S
+            time.sleep(WATCHDOG_STARTUP_INTERVAL_S if starting else WATCHDOG_INTERVAL_S)
+
+    def _enforce_control(self):
+        """Suspend a Light Studio that runs although NYXCORE should have the keyboard."""
+        pid = self.get_ols_pid()
+        if not pid:
+            return
+        with self._control_lock:
+            # Checked again under the lock: the user may have released control meanwhile
+            if self._want_control and (not self._is_suspended or self._suspended_pid != pid):
+                self.take_control()
+
+    def _ols_still_starting(self, pid: int) -> bool:
+        """True while a just-started Light Studio has no LightStudioHelper yet. Suspending it
+        then could keep the helper from ever starting, and nothing would light the keyboard."""
+        if self.is_helper_running():
+            return False
+        try:
+            return time.time() - psutil.Process(pid).create_time() < OLS_STARTUP_GRACE_S
+        except Exception:
+            return False
 
     @property
     def current_owner(self) -> ControlOwner:
@@ -156,6 +184,10 @@ class OlsHandoverManager:
         Guarantees that NtSuspendProcess is called at most ONCE to prevent
         thread suspend count accumulation.
         """
+        with self._control_lock:
+            return self._take_control()
+
+    def _take_control(self) -> bool:
         self._want_control = True
         pid = self.get_ols_pid()
         if not pid:
@@ -167,6 +199,15 @@ class OlsHandoverManager:
         # Avoid redundant NtSuspendProcess calls which increment suspend counts
         if self._is_suspended and self._suspended_pid == pid:
             self._current_owner = ControlOwner.NYXCORE
+            return True
+
+        if self._ols_still_starting(pid):
+            # NYXCORE already draws; the watchdog suspends Light Studio once its helper is up
+            if self._current_owner != ControlOwner.NYXCORE:
+                logger.info("OLS (PID %d) is still starting, suspending it once its helper runs", pid)
+                self._current_owner = ControlOwner.NYXCORE
+                if self._on_state_changed:
+                    self._on_state_changed(self._current_owner)
             return True
 
         try:
@@ -233,6 +274,10 @@ class OlsHandoverManager:
         Resumes LightStudio-background and sweeps all its threads to guarantee
         that the suspend count is reduced to 0 so OLS resumes immediately.
         """
+        with self._control_lock:
+            return self._handover_to_ols()
+
+    def _handover_to_ols(self) -> bool:
         self._want_control = False
         helper_booster.restore()
         pid = self._suspended_pid or self.get_ols_pid()

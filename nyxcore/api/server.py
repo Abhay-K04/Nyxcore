@@ -642,8 +642,9 @@ def sse_stream():
     return Response(event_stream(), mimetype="text/event-stream")
 
 
-def start_server(port: int = 54321):
-    """Start background animation engine, restore options chosen before shutdown, and launch Flask server."""
+def start_server(port: int = 54321, take_control: bool = False):
+    """Start background animation engine, restore options chosen before shutdown, and launch Flask server.
+    take_control: NYXCORE drives the keyboard whoever had it last (Start with Windows)."""
     global _server_port
     _server_port = port
 
@@ -670,9 +671,12 @@ def start_server(port: int = 54321):
     #    (older builds saved NYXCORE under the app's former names). The engine starts
     #    paused: no NYXCORE frame reaches the keyboard while Light Studio has it.
     saved_owner = state_mgr.state.get("owner", OWNER_OLS)
-    nyxcore_owns = saved_owner in ("NYXCORE", "OmenFLUX", "OmenPulse", "OmenGlow")
+    nyxcore_owns = take_control or saved_owner in ("NYXCORE", "OmenFLUX", "OmenPulse", "OmenGlow")
     engine.start(paused=True)
     if nyxcore_owns:
+        # Light Studio stops first; the WMI step below can be slow while Windows is still starting
+        handover.take_control()
+
         # Hardware WMI BIOS pre-initialization (if elevated) to prevent static freeze on cold boot
         try:
             from ..hardware.wmi_bios import WmiBiosLighting
@@ -682,8 +686,9 @@ def start_server(port: int = 54321):
         except Exception:
             pass
 
-        handover.take_control()
         engine.resume()
+        if saved_owner != "NYXCORE":
+            state_mgr.save_state({"owner": "NYXCORE"})
     else:
         handover.handover_to_ols()
 
