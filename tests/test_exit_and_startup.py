@@ -240,7 +240,7 @@ def test_quit_releases_the_keyboard_once_and_first(monkeypatch):
 
 # ------------------------------------------------------------------ launch keeps the last owner
 
-def launch_with_owner(monkeypatch, owner):
+def launch_with_owner(monkeypatch, owner, saved=None, **kw):
     from nyxcore.api import server
     calls = []
     monkeypatch.setitem(server.state_mgr.state, "owner", owner)
@@ -249,8 +249,9 @@ def launch_with_owner(monkeypatch, owner):
     monkeypatch.setattr(server.handover, "take_control", lambda: calls.append("take"))
     monkeypatch.setattr(server.handover, "handover_to_ols", lambda: calls.append("handover"))
     monkeypatch.setattr(server.state_mgr, "sync_autostart", lambda: True)
+    monkeypatch.setattr(server.state_mgr, "save_state", lambda updates=None: (saved if saved is not None else {}).update(updates or {}))
     monkeypatch.setattr(server.app, "run", lambda **kw: None)
-    server.start_server()
+    server.start_server(**kw)
     return calls
 
 
@@ -262,3 +263,91 @@ def test_launch_leaves_light_studio_in_control_if_it_was_last(monkeypatch):
 def test_launch_takes_control_if_nyxcore_was_last(monkeypatch):
     calls = launch_with_owner(monkeypatch, "NYXCORE")
     assert calls == [("start", True), "take", "resume"]
+
+
+# ------------------------------------------------------------------ Start with Windows takes control
+
+def test_windows_startup_takes_control_even_if_light_studio_was_last(monkeypatch):
+    saved = {}
+    calls = launch_with_owner(monkeypatch, "OMEN Light Studio", saved, take_control=True)
+    assert calls == [("start", True), "take", "resume"]
+    assert saved == {"owner": "NYXCORE"}
+
+
+def run_studio_launch(tmp_path, monkeypatch, background, startup_on):
+    """Run main.run_studio and return what it passed to start_server."""
+    import main
+    from nyxcore import game_mode, winui_studio
+    from nyxcore.api import server
+    tray = mock.MagicMock()
+    monkeypatch.setitem(sys.modules, "nyxcore.tray", tray)
+    sm, _ = make_state(tmp_path, monkeypatch)
+    if startup_on:
+        sm.set_autostart(True, executable_path=r"C:\NYXCORE\NYXCORE.exe")
+    seen = []
+    monkeypatch.setattr(server, "state_mgr", sm)
+    monkeypatch.setattr(server, "start_server", lambda **kw: seen.append(kw["take_control"]))
+    monkeypatch.setattr(server, "stop_server", lambda: None)
+    monkeypatch.setattr(server.app_state, "should_exit", True)
+    monkeypatch.setattr(winui_studio, "signal_running_instance", lambda show: False)
+    monkeypatch.setattr(winui_studio, "is_available", lambda: False)
+    monkeypatch.setattr(game_mode, "GameMode", mock.MagicMock())
+    monkeypatch.setattr(game_mode, "watcher", None)
+    monkeypatch.setattr(main, "_wait_for_server", lambda port: True)
+    monkeypatch.setattr(main, "_show_studio_missing", lambda: None)
+    monkeypatch.setattr(main, "_listen_for_quit_request", lambda cb: None)
+    main.run_studio(background=background)
+    return seen
+
+
+def test_only_the_windows_startup_launch_forces_control(tmp_path, monkeypatch):
+    assert run_studio_launch(tmp_path / "a", monkeypatch, background=True, startup_on=True) == [True]
+    assert run_studio_launch(tmp_path / "b", monkeypatch, background=False, startup_on=True) == [False]
+    assert run_studio_launch(tmp_path / "c", monkeypatch, background=True, startup_on=False) == [False]
+
+
+class FakeNt:
+    def __init__(self, monkeypatch):
+        self.suspended = 0
+        monkeypatch.setattr(handover_mod, "kernel32", mock.MagicMock(OpenProcess=lambda *a: 7))
+        monkeypatch.setattr(handover_mod, "ntdll", mock.MagicMock(NtSuspendProcess=self._suspend))
+
+    def _suspend(self, handle):
+        self.suspended += 1
+        return 0
+
+
+def late_light_studio(monkeypatch, age_s):
+    """NYXCORE has control; Light Studio starts afterwards, without its helper yet."""
+    nt = FakeNt(monkeypatch)
+    h = make_handover(FakeShm(None))
+    h.helper = False
+    h.is_helper_running = lambda: h.helper
+    assert h.take_control() and h.current_owner == handover_mod.ControlOwner.STANDALONE
+    h.get_ols_pid = lambda: 42
+    monkeypatch.setattr(handover_mod.psutil, "Process",
+                        lambda pid: mock.Mock(create_time=lambda: handover_mod.time.time() - age_s))
+    return h, nt
+
+
+def test_late_light_studio_is_suspended_once_its_helper_runs(monkeypatch):
+    h, nt = late_light_studio(monkeypatch, age_s=1)
+    h._enforce_control()
+    assert nt.suspended == 0 and h.current_owner == handover_mod.ControlOwner.NYXCORE
+    h.helper = True
+    h._enforce_control()
+    h._enforce_control()
+    assert nt.suspended == 1
+
+
+def test_light_studio_without_a_helper_is_suspended_after_the_grace_time(monkeypatch):
+    h, nt = late_light_studio(monkeypatch, age_s=handover_mod.OLS_STARTUP_GRACE_S + 1)
+    h._enforce_control()
+    assert nt.suspended == 1
+
+
+def test_watchdog_never_undoes_a_release(monkeypatch):
+    h, nt = late_light_studio(monkeypatch, age_s=60)
+    h.handover_to_ols()
+    h._enforce_control()
+    assert nt.suspended == 0 and h.current_owner == handover_mod.ControlOwner.OLS

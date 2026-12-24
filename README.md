@@ -198,7 +198,9 @@ py main.py --profile "OMEN Crimson"
 py main.py --take-control
 py main.py --release
 
-# Silent background execution (tray only, Studio window starts hidden)
+# Silent background execution (tray only, Studio window starts hidden).
+# This is what Start with Windows runs: while that setting is on, it also takes control from
+# OMEN Light Studio. Opening NYXCORE normally restores whoever had the keyboard last.
 py main.py --background
 
 # Quit a running NYXCORE cleanly (like Quit in the tray)
