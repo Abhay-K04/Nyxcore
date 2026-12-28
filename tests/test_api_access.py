@@ -7,6 +7,7 @@ import ctypes
 import mimetypes
 import os
 import sys
+import tempfile
 import types
 from unittest import mock
 
@@ -58,3 +59,9 @@ def test_other_hosts_are_refused():
 def test_no_web_page_is_served():
     assert client().get("/", headers=HOST).status_code == 404
     assert client().get("/static/js/app.js", headers=HOST).status_code == 404
+
+
+def test_tests_never_open_the_real_profiles_or_settings():
+    temp = os.path.realpath(tempfile.gettempdir())
+    for path in (server.profiles_mgr.profiles_dir, server.state_mgr.config_dir, server.custom_effects.path):
+        assert os.path.commonpath([temp, os.path.realpath(path)]) == temp, path
