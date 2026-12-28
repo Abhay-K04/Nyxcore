@@ -21,7 +21,7 @@ eng.user32.GetAsyncKeyState.return_value = 0
 
 GREEN = [(0, 255, 0)] * 4
 PURPLE = [(140, 0, 255)] * 4
-PROFILE_COLOUR_EFFECTS = [eng.EffectType.AURORA, eng.EffectType.SOLAR_FLARE, eng.EffectType.POLICE,
+PROFILE_COLOUR_EFFECTS = [eng.EffectType.AURORA, eng.EffectType.SOLAR_FLARE, eng.EffectType.INK_DROP,
                           eng.EffectType.THUNDERSTORM, eng.EffectType.TYPING_HEAT]
 
 
@@ -61,8 +61,8 @@ def test_profile_colour_effects_follow_the_profile():
             assert share > 0.9, (effect, colours[0], share)
 
 
-def test_rainbow_and_sunrise_keep_their_own_palette():
-    assert eng.OWN_COLOR_EFFECTS == {"Spectrum Cycle", "Sunrise Drift"}
+def test_only_the_rainbow_keeps_its_own_palette():
+    assert eng.OWN_COLOR_EFFECTS == {"Spectrum Cycle"}
     hues = _hues(eng.EffectType.SPECTRUM, GREEN)
     assert sum(not _near(h, 1 / 3, 0.12) for h in hues) > len(hues) / 2
 

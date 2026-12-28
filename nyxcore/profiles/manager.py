@@ -171,19 +171,19 @@ DEFAULT_PRESETS: List[Profile] = [
         zone_colors=[(255, 255, 255), (0, 230, 255), (0, 140, 255), (180, 100, 255)],
     ),
     Profile(
-        name="Chroma Symphony",
-        effect="Heartbeat",
-        speed=1.2,
+        name="Showtime",
+        effect="Flip Board",
+        speed=1.0,
         brightness=1.0,
-        zone_colors=[(255, 0, 90), (0, 210, 255), (160, 0, 255), (0, 255, 180)],
+        zone_colors=[(255, 30, 50), (255, 190, 0), (0, 200, 150), (60, 60, 255)],
     ),
     # Keystroke presets: they react to what you type.
     Profile(
-        name="Typewriter",
-        effect="Key Heatmap",
+        name="White Hot",
+        effect="Neon Core",
         speed=1.0,
         brightness=1.0,
-        zone_colors=[(255, 170, 60), (255, 140, 40), (255, 190, 90), (255, 120, 30)],
+        zone_colors=[(255, 170, 40), (255, 20, 0), (0, 170, 255), (170, 0, 255)],
     ),
     Profile(
         name="Sonar Ping",
@@ -239,18 +239,18 @@ LEGACY_DUPLICATES = [
 LIBRARY_PRESETS: List[Profile] = [
     Profile("Retro Lava", "Lava Lamp", 0.7, 1.0,
             [(255, 60, 0), (255, 0, 120), (255, 170, 0), (190, 0, 255)]),
-    Profile("Night Patrol", "Police Lights", 1.0, 1.0,
-            [(255, 0, 20), (255, 0, 20), (0, 60, 255), (0, 60, 255)]),
+    Profile("Broken Glass", "Shatter", 1.0, 1.0,
+            [(0, 170, 255), (255, 0, 90), (255, 170, 0), (120, 30, 255)]),
     Profile("Storm Chaser", "Thunderstorm", 1.0, 1.0,
             [(40, 50, 110), (70, 60, 140), (30, 40, 90), (90, 80, 170)]),
-    Profile("Golden Hour", "Sunrise Drift", 0.8, 1.0,
-            [(255, 120, 40), (255, 180, 60), (255, 80, 90), (120, 60, 200)]),
-    Profile("Vegas Strip", "Neon Sign", 1.0, 1.0,
-            [(255, 0, 150), (0, 255, 220), (255, 230, 0), (140, 0, 255)]),
+    Profile("Midnight Ink", "Ink Drop", 1.0, 1.0,
+            [(20, 70, 255), (200, 0, 255), (0, 230, 150), (255, 50, 60)]),
+    Profile("Supercar", "Cold Start", 1.0, 1.0,
+            [(255, 120, 0), (255, 80, 0), (255, 40, 0), (255, 0, 20)]),
     Profile("Yin & Yang", "Dual Tone", 0.8, 1.0,
             [(255, 255, 255), (255, 255, 255), (80, 0, 255), (80, 0, 255)]),
-    Profile("Mood Ring", "Chameleon", 1.0, 1.0,
-            [(255, 0, 120), (255, 140, 0), (0, 200, 255), (140, 0, 255)]),
+    Profile("Anaglyph", "RGB Split", 1.0, 1.0,
+            [(255, 0, 40), (200, 0, 255), (0, 90, 255), (0, 255, 210)]),
     Profile("Big Bang", "Center Burst", 1.0, 1.0,
             [(255, 80, 0), (255, 255, 255), (255, 255, 255), (255, 80, 0)]),
     Profile("OMEN Signal", "Morse Code", 1.0, 1.0,
@@ -288,6 +288,25 @@ RETIRED_PRESETS = [
     "Coral Reef", "Midnight Lagoon", "Cozy Cabin", "Pride Parade", "Halley's Comet", "Toxic Rave",
 ]
 
+# Built-ins replaced by a new one: old definition -> its replacement. The file is cleared only while
+# it is still exactly the old built-in, so a profile you save under a freed-up name is never touched.
+REPLACED_PRESETS: List[Tuple[Profile, str]] = [
+    (Profile("Chroma Symphony", "Heartbeat", 1.2, 1.0,
+             [(255, 0, 90), (0, 210, 255), (160, 0, 255), (0, 255, 180)]), "Showtime"),
+    (Profile("Chroma Symphony", "Audio Pulse (Ambient)", 1.2, 1.0,      # its first release
+             [(255, 0, 90), (0, 210, 255), (160, 0, 255), (0, 255, 180)]), "Showtime"),
+    (Profile("Typewriter", "Key Heatmap", 1.0, 1.0,
+             [(255, 170, 60), (255, 140, 40), (255, 190, 90), (255, 120, 30)]), "White Hot"),
+    (Profile("Night Patrol", "Police Lights", 1.0, 1.0,
+             [(255, 0, 20), (255, 0, 20), (0, 60, 255), (0, 60, 255)]), "Broken Glass"),
+    (Profile("Golden Hour", "Sunrise Drift", 0.8, 1.0,
+             [(255, 120, 40), (255, 180, 60), (255, 80, 90), (120, 60, 200)]), "Midnight Ink"),
+    (Profile("Vegas Strip", "Neon Sign", 1.0, 1.0,
+             [(255, 0, 150), (0, 255, 220), (255, 230, 0), (140, 0, 255)]), "Supercar"),
+    (Profile("Mood Ring", "Chameleon", 1.0, 1.0,
+             [(255, 0, 120), (255, 140, 0), (0, 200, 255), (140, 0, 255)]), "Anaglyph"),
+]
+
 
 class ProfileManager:
     """Manages profile loading, saving, listing, and default presets."""
@@ -322,6 +341,12 @@ class ProfileManager:
                 except Exception:
                     pass
 
+        # 1c. Remove built-ins that a new one replaced
+        for old, _ in REPLACED_PRESETS:
+            existing = self.load_profile(old.name)
+            if existing and existing.to_dict() == old.to_dict():
+                self.delete_profile(old.name)
+
         # 2. Write or update default presets
         for preset in DEFAULT_PRESETS + LIBRARY_PRESETS:
             fp = os.path.join(self.profiles_dir, f"{preset.name}.json")
@@ -344,6 +369,13 @@ class ProfileManager:
             if prof and prof.effect in RETIRED_EFFECTS:
                 prof.effect = RETIRED_EFFECTS[prof.effect]
                 self.save_profile(prof)
+
+    def replacement_for(self, name: str) -> Optional[Profile]:
+        """The new built-in for a replaced one that no longer exists, or None."""
+        for old, new_name in REPLACED_PRESETS:
+            if old.name == name and not self.load_profile(name):
+                return self.load_profile(new_name)
+        return None
 
     def list_profiles(self) -> List[str]:
         """Return names of all saved profiles sorted alphabetically."""

@@ -18,6 +18,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 from ..hardware import realtime
 from ..hardware.power import PowerMonitor, PowerStatus
 from ..hardware.shared_memory import SharedMemoryLighting
+from . import showpieces as show
 
 # Python 3.11+ sleeps on a high-resolution waitable timer on Windows, so frame pacing
 # is precise without raising the system timer resolution (which keeps the CPU waking
@@ -40,22 +41,22 @@ class EffectType(Enum):
     BREATHING = "Breathing"
     COLOR_WAVE = "Color Wave"
     SPECTRUM = "Spectrum Cycle"
-    HEARTBEAT = "Heartbeat"
-    SCANNER = "Knight Rider Scanner"
+    FLIP_BOARD = "Flip Board"
+    RGB_SPLIT = "RGB Split"
     AURORA = "Prismatic Aurora"
     PLASMA = "Plasma Pulse"
     GLITCH = "Cyber Glitch"
     STARLIGHT = "Cosmic Starlight"
     CASCADE = "Binary Cascade"
     SOLAR_FLARE = "Solar Flare"
-    REACTIVE = "Reactive Ripple"
+    NEON_CORE = "Neon Core"
     APEX_OVERDRIVE = "Apex Overdrive"  # Exclusive high-octane kinetic combo engine for Apex Vanguard
     # Library effects (added with the Library tab)
     LAVA_LAMP = "Lava Lamp"
-    POLICE = "Police Lights"
+    SHATTER = "Shatter"
     THUNDERSTORM = "Thunderstorm"
-    SUNRISE = "Sunrise Drift"
-    NEON_SIGN = "Neon Sign"
+    INK_DROP = "Ink Drop"
+    COLD_START = "Cold Start"
     DUAL_TONE = "Dual Tone"
     # Keystroke-driven effects (they react to what you type)
     SHOCKWAVE = "Shockwave"
@@ -82,9 +83,9 @@ class EffectType(Enum):
 
 # The original 14 effects shown on the Studio tab (the Library shows every effect).
 STUDIO_EFFECTS: Tuple[str, ...] = (
-    "Static", "Breathing", "Color Wave", "Spectrum Cycle", "Heartbeat", "Knight Rider Scanner",
+    "Static", "Breathing", "Color Wave", "Spectrum Cycle", "Flip Board", "RGB Split",
     "Prismatic Aurora", "Plasma Pulse", "Cyber Glitch", "Cosmic Starlight", "Binary Cascade",
-    "Solar Flare", "Shockwave", "Reactive Ripple",
+    "Solar Flare", "Shockwave", "Neon Core",
 )
 
 # Library metadata: category and a one-line description for every built-in effect.
@@ -93,20 +94,20 @@ EFFECT_INFO: Dict[str, Tuple[str, str]] = {
     "Breathing": ("Calm", "Slow fade in and out, like breathing."),
     "Color Wave": ("Flow", "A wave of brightness travels across the zones."),
     "Spectrum Cycle": ("Flow", "Cycles through every hue of the rainbow."),
-    "Heartbeat": ("Energetic", "A double pulse, like a heartbeat."),
-    "Knight Rider Scanner": ("Energetic", "A beam sweeps left and right."),
+    "Flip Board": ("Energetic", "Four bold tiles, one colour each, that riffle through the colours and slam down in new places."),
+    "RGB Split": ("Flow", "White light split into your four colours. It tears, collapses to white and fans out again."),
     "Prismatic Aurora": ("Nature", "Shimmering northern-lights ribbons that drift around each zone's colour."),
     "Plasma Pulse": ("Flow", "Your colours ripple and shift like plasma."),
     "Cyber Glitch": ("Energetic", "Glitchy strobes and digital snaps."),
     "Cosmic Starlight": ("Calm", "Zones twinkle at random like stars."),
     "Binary Cascade": ("Energetic", "Fast falling data streams."),
     "Solar Flare": ("Nature", "Turbulent flickering flames in the profile's colours, flaring white-hot at the peaks."),
-    "Reactive Ripple": ("Reactive", "Each zone lights up when you press a key in it."),
+    "Neon Core": ("Calm", "Four neon tubes, one colour each. Electric arcs jump down the row from a white-hot WASD."),
     "Lava Lamp": ("Calm", "Your colours slowly blend into each other like wax in a lava lamp."),
-    "Police Lights": ("Energetic", "Emergency double flashes, left half versus right half, in the profile's colours."),
+    "Shatter": ("Energetic", "One solid colour cracks, bursts into splinters and snaps back together as the next one."),
     "Thunderstorm": ("Nature", "Dim storm clouds in the profile's colours, broken by sudden lightning strikes."),
-    "Sunrise Drift": ("Nature", "Night blue slowly warms to sunrise orange and back."),
-    "Neon Sign": ("Energetic", "Steady neon tubes that buzz and flicker now and then."),
+    "Ink Drop": ("Calm", "Four colours, one per zone. Drops splash, ripple across and push the colours along."),
+    "Cold Start": ("Energetic", "A supercar waking up: headlights strike, needles sweep, the engine catches and idles."),
     "Dual Tone": ("Flow", "Zones 1-2 and 3-4 swap colours with a smooth crossfade."),
     "Shockwave": ("Reactive", "Each key press sends a ring of light out from its zone across the keyboard."),
     "Typing Heat": ("Reactive", "The faster you type, the hotter it glows: a dim ember of your colours at rest, white-hot at full speed."),
@@ -130,13 +131,19 @@ SEQ_PATTERN = (
     ((0, 2, 4, 6, 8, 10, 12, 14, 15), 18.0),  # right: hi-hat
 )
 
-# Effects that were merged into a similar one. Old profiles that use them keep working.
+# Effects that were merged into a similar one or replaced by a new one. Old profiles that use them keep working.
 RETIRED_EFFECTS: Dict[str, str] = {
-    "Audio Pulse (Ambient)": "Heartbeat",
+    "Audio Pulse (Ambient)": "Flip Board",
     "Ocean Tide": "Prismatic Aurora",
     "Candlelight": "Solar Flare",
     "Rainbow Chase": "Spectrum Cycle",
-    "Comet Trail": "Knight Rider Scanner",
+    "Comet Trail": "RGB Split",
+    "Heartbeat": "Flip Board",
+    "Knight Rider Scanner": "RGB Split",
+    "Reactive Ripple": "Neon Core",
+    "Police Lights": "Shatter",
+    "Sunrise Drift": "Ink Drop",
+    "Neon Sign": "Cold Start",
 }
 
 # Patterns a custom effect can be built from, with descriptions for the Library.
@@ -159,22 +166,28 @@ EFFECT_ALIASES: Dict[str, EffectType] = {
     "Emergency Strobe": EffectType.GLITCH,
     "Starfield Twinkle": EffectType.STARLIGHT,
     "Matrix Green": EffectType.CASCADE,
-    "Reactive Typing": EffectType.REACTIVE,
+    "Reactive Typing": EffectType.NEON_CORE,
     "Vanguard Protocol": EffectType.APEX_OVERDRIVE,
     "Apex Protocol": EffectType.APEX_OVERDRIVE,
     "Vanguard": EffectType.APEX_OVERDRIVE,
     "Apex Overdrive": EffectType.APEX_OVERDRIVE,
-    "Audio Pulse (Ambient)": EffectType.HEARTBEAT,
-    "Audio Pulse": EffectType.HEARTBEAT,
+    "Audio Pulse (Ambient)": EffectType.FLIP_BOARD,
+    "Audio Pulse": EffectType.FLIP_BOARD,
     "Ocean Tide": EffectType.AURORA,
     "Candlelight": EffectType.SOLAR_FLARE,
     "Rainbow Chase": EffectType.SPECTRUM,
-    "Comet Trail": EffectType.SCANNER,
+    "Comet Trail": EffectType.RGB_SPLIT,
+    "Heartbeat": EffectType.FLIP_BOARD,
+    "Knight Rider Scanner": EffectType.RGB_SPLIT,
+    "Reactive Ripple": EffectType.NEON_CORE,
+    "Police Lights": EffectType.SHATTER,
+    "Sunrise Drift": EffectType.INK_DROP,
+    "Neon Sign": EffectType.COLD_START,
 }
 
 # Effects that need the keyboard watcher running.
 KEY_EFFECTS = frozenset({
-    EffectType.REACTIVE, EffectType.APEX_OVERDRIVE, EffectType.SHOCKWAVE,
+    EffectType.APEX_OVERDRIVE, EffectType.SHOCKWAVE,
     EffectType.TYPING_HEAT, EffectType.HEATMAP, EffectType.CHAMELEON,
     EffectType.ECLIPSE, EffectType.RIFT, EffectType.DRAGONFIRE, EffectType.TARGET_LOCK,
     EffectType.ECHO,
@@ -208,9 +221,8 @@ TARGET_MISS = (255, 0, 20)
 TARGET_COMBO_TIMEOUT = 4.0      # seconds without a hit before the combo resets
 
 # Effects that draw from their own palette instead of the profile's zone colours.
-# Only the two whose look *is* their palette (a rainbow, a sunrise) keep it; the rest
-# (Aurora, Solar Flare, Police Lights, Thunderstorm, Typing Heat) run on the profile's colours.
-OWN_COLOR_EFFECTS = frozenset({"Spectrum Cycle", "Sunrise Drift"})
+# Only the rainbow, whose look *is* its palette, keeps it; the rest run on the profile's colours.
+OWN_COLOR_EFFECTS = frozenset({"Spectrum Cycle"})
 
 # O-M-E-N in Morse code as on/off units: dot = 1 on, dash = 3 on, 1 off inside a letter,
 # 3 off between letters and 7 off before it repeats.
@@ -303,7 +315,7 @@ CRITICAL_BATTERY_PCT = 20
 # Effects that read the keyboard (see KEY_EFFECTS). The key thread polls only while one of these runs.
 KEY_DRIVEN_EFFECTS = KEY_EFFECTS
 # Effects that are dark/still until a key is pressed: the loop idles once their frame stops changing.
-EVENT_DRIVEN_EFFECTS = (EffectType.REACTIVE, EffectType.SHOCKWAVE, EffectType.ECHO)
+EVENT_DRIVEN_EFFECTS = (EffectType.SHOCKWAVE, EffectType.ECHO)
 
 # Static colours are re-sent this often so the helper never drifts from them.
 KEEPALIVE_S = 0.6
@@ -449,7 +461,9 @@ class AnimationEngine:
         self._last_heat_tick: float = time.perf_counter()
         self._flash_until: List[float] = [0.0, 0.0, 0.0, 0.0]
         self._next_flash_tick: float = 0.0
-        self._neon_off_until: List[float] = [0.0, 0.0, 0.0, 0.0]
+        self._show_clock: float = 0.0                          # Showpieces: seconds played, at the set speed
+        self._show_last: Optional[float] = None                # None starts from the beginning
+        self._show_seed: int = random.randrange(5000)       # so every launch looks different
 
         # Keystroke effects: individual presses (not holds) recorded by _register_press
         self._keys_down: set = set()
@@ -478,6 +492,9 @@ class AnimationEngine:
 
     @effect.setter
     def effect(self, value: EffectType):
+        if value != self._effect:
+            self._show_last = None
+            self._show_seed = random.randrange(5000)
         self._effect = value
         self._wake.set()
 
@@ -840,34 +857,6 @@ class AnimationEngine:
                 frames.append(hsv_to_rgb255(hue, 1.0, bri))
             return frames
 
-        # 5. HEARTBEAT: Double-ventricular diastolic/systolic pulse with organic zone propagation
-        elif self.effect == EffectType.HEARTBEAT:
-            period = 1.25
-            frames = []
-            for i in range(4):
-                # Ventricular propagation delay across physical keyboard zones
-                pos = ((scaled_t - i * 0.05) % period) / period
-                pulse = 0.0
-                if 0.0 <= pos < 0.15:
-                    pulse = math.sin(pos / 0.15 * math.pi)
-                elif 0.20 <= pos < 0.35:
-                    pulse = 0.75 * math.sin((pos - 0.20) / 0.15 * math.pi)
-                curve = 0.06 + 0.94 * pulse
-                r, g, b = self.zone_colors[i]
-                frames.append((int(r * curve * bri), int(g * curve * bri), int(b * curve * bri)))
-            return frames
-
-        # 6. KNIGHT RIDER SCANNER: Back-and-forth beam scanning with decay trail
-        elif self.effect == EffectType.SCANNER:
-            pos = (math.sin(scaled_t * 2.8) + 1.0) / 2.0 * 3.0
-            frames = []
-            for i in range(4):
-                dist = abs(i - pos)
-                intensity = max(0.04, 1.0 - (dist * 0.75)) ** 2.2
-                r, g, b = self.zone_colors[i]
-                frames.append((int(r * intensity * bri), int(g * intensity * bri), int(b * intensity * bri)))
-            return frames
-
         # 7. PRISMATIC AURORA: Dual-layer drifting sinusoidal waves
         elif self.effect == EffectType.AURORA:
             frames = []
@@ -971,28 +960,6 @@ class AnimationEngine:
                 frames.append((int(col[0] * lvl), int(col[1] * lvl), int(col[2] * lvl)))
             return frames
 
-        # 13. AUDIO PULSE (Ambient): Rhythmic acoustic throb modeling bass tempo
-        # 14. REACTIVE RIPPLE: Dynamic typing reactivity where pressing a key illuminates ONLY its zone
-        elif self.effect == EffectType.REACTIVE:
-            now = time.perf_counter()
-            decay_rate = 3.6 * max(0.2, self.speed)
-            max_duration = 1.4 / decay_rate
-            frames = []
-            for i in range(4):
-                dt = now - self._zone_press_times[i]
-                if 0.0 <= dt < max_duration:
-                    flash = math.exp(-dt * decay_rate)
-                    intensity = flash
-                else:
-                    intensity = 0.0
-                r, g, b = self.zone_colors[i]
-                frames.append((
-                    int(r * intensity * bri),
-                    int(g * intensity * bri),
-                    int(b * intensity * bri)
-                ))
-            return frames
-
         # 15. APEX OVERDRIVE: Exclusive high-octane kinetic combo engine for Apex Vanguard
         elif self.effect == EffectType.APEX_OVERDRIVE:
             now = time.perf_counter()
@@ -1092,18 +1059,6 @@ class AnimationEngine:
                 frames.append((int(col[0] * lvl), int(col[1] * lvl), int(col[2] * lvl)))
             return frames
 
-        elif self.effect == EffectType.POLICE:
-            phase = int(scaled_t * 6) % 12
-            left_on = phase in (0, 2)
-            right_on = phase in (6, 8)
-            frames = []
-            for i in range(4):
-                c = vivid(self.zone_colors[i])
-                on = left_on if i < 2 else right_on
-                lvl = (1.0 if on else 0.04) * bri
-                frames.append((int(c[0] * lvl), int(c[1] * lvl), int(c[2] * lvl)))
-            return frames
-
         elif self.effect == EffectType.THUNDERSTORM:
             now = time.perf_counter()
             if now > self._next_flash_tick:
@@ -1121,31 +1076,6 @@ class AnimationEngine:
                     frames.append((int(f[0] * bri), int(f[1] * bri), int(f[2] * bri)))
                 else:
                     frames.append((int(c[0] * cloud * bri), int(c[1] * cloud * bri), int(c[2] * cloud * bri)))
-            return frames
-
-        elif self.effect == EffectType.SUNRISE:
-            frames = []
-            day = (math.sin(scaled_t * 0.25) + 1.0) / 2.0
-            night, dawn, sun = (20, 30, 120), (255, 80, 60), (255, 190, 60)
-            for i in range(4):
-                p = max(0.0, min(1.0, day * 1.3 - i * 0.1))
-                col = interpolate_rgb(night, dawn, min(1.0, p * 2.0))
-                if p > 0.5:
-                    col = interpolate_rgb(dawn, sun, (p - 0.5) * 2.0)
-                frames.append((int(col[0] * bri), int(col[1] * bri), int(col[2] * bri)))
-            return frames
-
-        elif self.effect == EffectType.NEON_SIGN:
-            now = time.perf_counter()
-            if random.random() < 0.02 * max(0.3, self.speed) * self._frame_dt * 30.0:
-                z = random.randint(0, 3)
-                self._neon_off_until[z] = now + random.uniform(0.04, 0.12)
-            frames = []
-            for i in range(4):
-                buzz = 0.9 + 0.1 * math.sin(scaled_t * 50.0 + i)
-                lvl = (0.15 if now < self._neon_off_until[i] else buzz) * bri
-                r, g, b = self.zone_colors[i]
-                frames.append((int(r * lvl), int(g * lvl), int(b * lvl)))
             return frames
 
         elif self.effect == EffectType.DUAL_TONE:
@@ -1179,6 +1109,10 @@ class AnimationEngine:
             lvl = (1.0 if MORSE_UNITS[unit] else 0.06) * bri
             return [(int(r * lvl), int(g * lvl), int(b * lvl)) for (r, g, b) in self.zone_colors]
 
+        elif self.effect in (EffectType.COLD_START, EffectType.SHATTER, EffectType.RGB_SPLIT,
+                             EffectType.FLIP_BOARD, EffectType.INK_DROP, EffectType.NEON_CORE):
+            return self._compute_show_frame(t, bri)
+
         elif self.effect in (EffectType.CRADLE, EffectType.ORBIT, EffectType.SEQUENCER,
                              EffectType.CHARGE_UP, EffectType.ECHO):
             return self._compute_signature_frame(scaled_t, bri)
@@ -1190,6 +1124,36 @@ class AnimationEngine:
             return self._compute_custom_frame(scaled_t, bri)
 
         return self.zone_colors
+
+    def _compute_show_frame(self, t: float, bri: float) -> List[Tuple[int, int, int]]:
+        """The Showpiece effects (see showpieces.py)."""
+        zc = self.zone_colors
+        # They run on their own clock: picking the effect starts it from the beginning, and moving
+        # the speed slider changes the pace without jumping to another moment.
+        if self._show_last is None:
+            self._show_clock, self._show_last = 0.0, t
+        self._show_clock += max(0.0, t - self._show_last) * self.speed
+        self._show_last = t
+        st = self._show_clock
+
+        play, slot, rounds = {
+            EffectType.NEON_CORE: (show.neon_core, show.CORE_SLOT, False),
+            EffectType.FLIP_BOARD: (show.flip_board, show.FLIP_SLOT, False),
+            EffectType.RGB_SPLIT: (show.rgb_split, show.SPLIT_SLOT, False),
+            EffectType.INK_DROP: (show.ink_drop, show.INK_SLOT, False),
+            EffectType.COLD_START: (show.cold_start, show.START_SLOT, True),
+            EffectType.SHATTER: (show.shatter, show.SHATTER_SLOT, True),
+        }[self.effect]
+        if rounds:                                                # Cold Start and Shatter start at the beginning
+            cells = play(self._show_seed + int(st // slot), st % slot, zc)
+        else:
+            cells = play(st + self._show_seed * slot, zc)
+        frames = []
+        for (col, lvl, white) in cells:
+            r, g, b = interpolate_rgb(col, (255, 255, 255), white)
+            lvl = max(0.0, min(1.0, lvl)) * bri
+            frames.append((int(r * lvl), int(g * lvl), int(b * lvl)))
+        return frames
 
     def _compute_signature_frame(self, st: float, bri: float) -> List[Tuple[int, int, int]]:
         """Signature effects: Newton's Cradle, Orbit, Beat Sequencer, Charge Up and Echo Chamber."""

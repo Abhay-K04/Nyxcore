@@ -648,6 +648,17 @@ def start_server(port: int = 54321, take_control: bool = False):
     global _server_port
     _server_port = port
 
+    # 0. The profile that was active may have been replaced by a new built-in: carry on with that one
+    replacement = profiles_mgr.replacement_for(state_mgr.state.get("active_profile", ""))
+    if replacement:
+        state_mgr.save_state({
+            "active_profile": replacement.name,
+            "effect": replacement.effect,
+            "speed": replacement.speed,
+            "brightness": replacement.brightness,
+            "zone_colors": replacement.zone_colors,
+        })
+
     # 1. Restore saved zone colors
     saved_colors = state_mgr.state.get("zone_colors")
     if saved_colors and len(saved_colors) == 4:
@@ -660,7 +671,7 @@ def start_server(port: int = 54321, take_control: bool = False):
         engine.effect = EffectType.CUSTOM
         engine.custom_effect = custom
     else:
-        # parse_effect_type also maps effects that were merged into another one.
+        # parse_effect_type also maps effects that were merged into or replaced by another one.
         engine.effect = parse_effect_type(saved_effect)
 
     # 3. Restore saved speed & brightness

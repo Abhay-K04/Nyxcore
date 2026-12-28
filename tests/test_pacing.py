@@ -138,7 +138,7 @@ def test_preview_frames_are_capped_and_deduplicated():
 
 def test_reactive_idles_until_a_key_press():
     e, shm, frames = make_engine(AC)
-    e.set_effect(eng.EffectType.REACTIVE)
+    e.set_effect(eng.EffectType.SHOCKWAVE)
     e.start()
     try:
         time.sleep(0.8)
@@ -148,7 +148,7 @@ def test_reactive_idles_until_a_key_press():
         t0 = time.perf_counter()
         e.trigger_key_press(2)
         time.sleep(0.03)
-        lit = [w for w in shm.real_writes if w[0] >= t0 and w[1][2] != (0, 0, 0)]
+        lit = [w for w in shm.real_writes if w[0] >= t0 and max(w[1][2]) > 100]
         assert lit and lit[0][0] - t0 < 0.02
     finally:
         e.stop()
