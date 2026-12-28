@@ -1,6 +1,6 @@
 """
-The effects and profiles that replaced the basic ones (Last Stand, Liquid Metal, Ghost Replay,
-Tug of War, Supernova, Data Heist), and how saved profiles and settings move to them.
+Game Moments (Loot Drop, Final Circle, Boss Fight, Bomb Defuse, Detected, Last Mag) and how saved
+profiles and settings move to them from the basic effects and profiles they replaced.
 
 Run with: python -m pytest tests
 """
@@ -20,14 +20,15 @@ if not hasattr(ctypes, "windll"):
     ctypes.windll = mock.MagicMock()
 
 from nyxcore.effects import engine as eng  # noqa: E402
+from nyxcore.effects import game_moments as gm  # noqa: E402
 from nyxcore.profiles import manager as pm  # noqa: E402
 
 ET = eng.EffectType
-STORY = [(ET.LAST_STAND, 12.0), (ET.LIQUID_METAL, 40.0), (ET.TUG_OF_WAR, 40.0),
-         (ET.SUPERNOVA, 7.0), (ET.DATA_HEIST, 40.0)]
+ROUNDS = [(ET.LOOT_DROP, 9.0), (ET.FINAL_CIRCLE, 12.0), (ET.BOSS_FIGHT, 14.0),
+          (ET.BOMB_DEFUSE, 13.0), (ET.DETECTED, 14.0)]
 MIXED = [(255, 0, 70), (255, 150, 0), (120, 40, 255), (0, 230, 255)]
-REPLACED = {"Heartbeat": "Last Stand", "Knight Rider Scanner": "Liquid Metal", "Reactive Ripple": "Ghost Replay",
-            "Police Lights": "Tug of War", "Sunrise Drift": "Supernova", "Neon Sign": "Data Heist"}
+REPLACED = {"Heartbeat": "Bomb Defuse", "Knight Rider Scanner": "Boss Fight", "Reactive Ripple": "Last Mag",
+            "Police Lights": "Final Circle", "Sunrise Drift": "Detected", "Neon Sign": "Loot Drop"}
 
 
 def _engine(effect, colours=MIXED):
@@ -35,74 +36,93 @@ def _engine(effect, colours=MIXED):
     e.set_all_colors(colours)
     e.effect = effect
     e.brightness = 1.0
+    e._moment_last, e._moment_seed = 0.0, 0         # round 0 starts at t = 0
     return e
 
 
-@pytest.mark.parametrize("effect,length", STORY)
+@pytest.mark.parametrize("effect,length", ROUNDS)
 def test_frames_are_valid_and_follow_the_profile(effect, length):
     e = _engine(effect, [(140, 0, 255)] * 4)
     hues = []
-    for k in range(int(length * 30)):
+    for k in range(int(length * 6 * 30)):
         for c in e._compute_raw_frame(k / 30):
             assert all(isinstance(v, int) and 0 <= v <= 255 for v in c)
-            if max(c) - min(c) > 40:
+            if max(c) - min(c) > 60:
                 hues.append(colorsys.rgb_to_hsv(*(v / 255 for v in c))[0])
-    assert hues and all(abs(h - 0.758) < 0.1 for h in hues)
+    follows = all(abs(h - 0.758) < 0.1 for h in hues)
+    assert hues and follows == (effect != ET.LOOT_DROP)
 
 
-@pytest.mark.parametrize("effect,length", STORY)
+@pytest.mark.parametrize("effect,length", ROUNDS)
 def test_visible_on_the_keyboard(effect, length):
-    """OMEN's helper reads colours about 7.6 times a second: every zone must still go bright and dim."""
+    """OMEN's helper reads colours about 7.6 times a second: over a few rounds every zone must
+    still go bright and dim, wherever its reads happen to fall."""
     e = _engine(effect)
     for phase in (0.0, 0.03, 0.06, 0.09, 0.12):
-        seen = [e._compute_raw_frame(phase + k / 7.6) for k in range(int(length * 7.6))]
+        seen = [e._compute_raw_frame(phase + k / 7.6) for k in range(int(length * 8 * 7.6))]
         for z in range(4):
             peaks = [max(f[z]) for f in seen]
-            assert max(peaks) > 200 and max(peaks) - min(peaks) > 60, (effect, z)
+            assert max(peaks) > 140 and min(peaks) < 40, (effect, z)
 
 
-@pytest.mark.parametrize("effect,length", [(ET.LAST_STAND, 12.0), (ET.TUG_OF_WAR, 8.0),
-                                           (ET.SUPERNOVA, 7.0), (ET.DATA_HEIST, 8.0)])
-def test_cycles_join_without_a_jump(effect, length):
+@pytest.mark.parametrize("effect,length", ROUNDS)
+def test_rounds_start_and_end_dark(effect, length):
     e = _engine(effect)
-    for k in range(1, 6):
-        before, after = e._compute_raw_frame(k * length - 1e-4), e._compute_raw_frame(k * length + 1e-4)
-        assert max(abs(a - b) for x, y in zip(before, after) for a, b in zip(x, y)) <= 14, (effect, k)
+    for k in range(1, 12):
+        for t in (k * length - 1e-4, k * length + 1e-4):
+            assert max(max(c) for c in e._compute_raw_frame(t)) <= 14, (effect, k)
 
 
-def test_ghost_replay_repeats_the_rhythm_then_goes_quiet(monkeypatch):
+def test_picking_the_effect_starts_a_round_and_speed_never_jumps():
+    e = eng.AnimationEngine(mock.MagicMock())
+    e.effect = ET.FINAL_CIRCLE
+    assert max(max(c) for c in e._compute_raw_frame(1234.5)) == 0     # a new round, not mid-way
+    e._compute_raw_frame(1236.5)
+    assert abs(e._moment_clock - 2.0) < 1e-6
+    e.speed = 3.0
+    e._compute_raw_frame(1236.6)
+    assert abs(e._moment_clock - 2.3) < 1e-6
+
+
+def test_every_ending_happens():
+    rounds = range(400)
+    share = [sum(gm.loot_result(k) == tier for k in rounds) / 400 for tier in range(5)]
+    assert share[0] > share[1] > share[2] > share[3] > share[4] > 0.01
+    assert {gm.circle_order(k)[0] for k in rounds} == {0, 1, 2, 3}
+    for k in rounds:
+        winner, taken = gm.circle_order(k)
+        assert sorted(taken + [winner]) == [0, 1, 2, 3]
+        assert gm.boss_hits(k)[-1][1] == 0.0
+    assert 0.5 < sum(map(gm.bomb_defused, rounds)) / 400 < 0.7
+    assert 0.3 < sum(map(gm.detected_caught, rounds)) / 400 < 0.5
+    assert 0.3 < sum(len(gm.boss_hits(k)) == 10 and gm.boss_hits(k)[7][1] > gm.boss_hits(k)[6][1] for k in rounds) / 400 < 0.5
+
+
+def test_last_mag_empties_reloads_and_tops_up(monkeypatch):
     clock = [1000.0]
     monkeypatch.setattr(eng.time, "perf_counter", lambda: clock[0])
-    e = _engine(ET.GHOST_REPLAY)
-    assert max(max(c) for c in e._compute_raw_frame(0)) < 20 and not e._ghost_pending(clock[0])
-    for at, zone in ((1000.0, 0), (1000.5, 3)):
-        clock[0] = at
-        e.trigger_key_press(zone)
-    start = 1000.5 + eng.GHOST_PAUSE_S
+    e = _engine(ET.LAST_MAG)
 
-    def brightest(at):
-        clock[0] = at
-        f = e._compute_raw_frame(0)
-        return max(range(4), key=lambda z: max(f[z])), max(max(c) for c in f)
+    def level(zone):
+        return max(e._compute_raw_frame(0)[zone])
 
-    clock[0] = start - 0.1
-    assert e._ghost_pending(clock[0])               # the loop stays awake for the first beat
-    first, second = brightest(start + 0.02), brightest(start + 0.52)
-    assert first[0] == 0 and second[0] == 3 and first[1] > 150
-    length = 0.5 + eng.GHOST_TAIL_S
-    again = brightest(start + length + 0.02)
-    assert again[0] == 0 and again[1] < first[1]    # the second pass is fainter
-    over = start + 3 * length + 0.1
-    assert brightest(over)[1] < 20 and not e._ghost_pending(over)
-    clock[0] = over + 1.0
-    e.trigger_key_press(2)                           # typing again starts a new recording
-    assert [z for _, z in e._ghost_log] == [2]
-
-
-def test_ghost_records_only_while_it_runs():
-    e = _engine(ET.SHOCKWAVE)
-    e.trigger_key_press(1)
-    assert e._ghost_log == []
+    full = level(2)
+    assert full > 200 and not e._mags.busy()
+    for _ in range(gm.MAG_SIZE):
+        clock[0] += 0.1
+        e.trigger_key_press(2)
+    assert level(2) > 200 and e._mags.rounds == [12, 12, 0, 12]    # the last muzzle flash
+    clock[0] += 0.39
+    e.trigger_key_press(2)                                         # empty: nothing fires
+    assert level(2) < 40 and e._mags.busy()
+    clock[0] += gm.RELOAD_S
+    assert level(2) > 200 and not e._mags.busy()
+    e.trigger_key_press(0)
+    clock[0] += gm.TOP_UP_S - 0.1
+    assert e._mags.rounds[0] == 11 and e._mags.busy()
+    clock[0] += gm.RELOAD_S + 0.2
+    e._compute_raw_frame(0)
+    assert e._mags.rounds[0] == 12 and not e._mags.busy()
 
 
 def test_old_effect_names_run_the_new_effects():
@@ -136,7 +156,7 @@ def test_saved_profiles_are_migrated(tmp_path):
         assert old.name not in names and new in names
         assert mgr.replacement_for(old.name).name == new
     mine = mgr.load_profile("My Cop Car")
-    assert (mine.effect, mine.speed, mine.brightness, mine.zone_colors) == ("Tug of War", 1.4, 0.8, MIXED)
+    assert (mine.effect, mine.speed, mine.brightness, mine.zone_colors) == ("Final Circle", 1.4, 0.8, MIXED)
 
     # A profile you make under a freed-up name survives the next launch.
     write(pm.Profile("Typewriter", "Key Heatmap", 1.0, 1.0, MIXED))
