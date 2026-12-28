@@ -18,7 +18,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 from ..hardware import realtime
 from ..hardware.power import PowerMonitor, PowerStatus
 from ..hardware.shared_memory import SharedMemoryLighting
-from . import game_moments as moments
+from . import showpieces as show
 
 # Python 3.11+ sleeps on a high-resolution waitable timer on Windows, so frame pacing
 # is precise without raising the system timer resolution (which keeps the CPU waking
@@ -41,22 +41,22 @@ class EffectType(Enum):
     BREATHING = "Breathing"
     COLOR_WAVE = "Color Wave"
     SPECTRUM = "Spectrum Cycle"
-    SQUAD_COMMS = "Squad Comms"
-    SHIELD_UP = "Shield Up"
+    FLIP_BOARD = "Flip Board"
+    RGB_SPLIT = "RGB Split"
     AURORA = "Prismatic Aurora"
     PLASMA = "Plasma Pulse"
     GLITCH = "Cyber Glitch"
     STARLIGHT = "Cosmic Starlight"
     CASCADE = "Binary Cascade"
     SOLAR_FLARE = "Solar Flare"
-    POWER_SHIFT = "Power Shift"
+    NEON_CORE = "Neon Core"
     APEX_OVERDRIVE = "Apex Overdrive"  # Exclusive high-octane kinetic combo engine for Apex Vanguard
     # Library effects (added with the Library tab)
     LAVA_LAMP = "Lava Lamp"
-    FINAL_CIRCLE = "Final Circle"
+    SHATTER = "Shatter"
     THUNDERSTORM = "Thunderstorm"
-    PRESTIGE = "Prestige"
-    LOOT_DROP = "Loot Drop"
+    INK_DROP = "Ink Drop"
+    COLD_START = "Cold Start"
     DUAL_TONE = "Dual Tone"
     # Keystroke-driven effects (they react to what you type)
     SHOCKWAVE = "Shockwave"
@@ -83,9 +83,9 @@ class EffectType(Enum):
 
 # The original 14 effects shown on the Studio tab (the Library shows every effect).
 STUDIO_EFFECTS: Tuple[str, ...] = (
-    "Static", "Breathing", "Color Wave", "Spectrum Cycle", "Squad Comms", "Shield Up",
+    "Static", "Breathing", "Color Wave", "Spectrum Cycle", "Flip Board", "RGB Split",
     "Prismatic Aurora", "Plasma Pulse", "Cyber Glitch", "Cosmic Starlight", "Binary Cascade",
-    "Solar Flare", "Shockwave", "Power Shift",
+    "Solar Flare", "Shockwave", "Neon Core",
 )
 
 # Library metadata: category and a one-line description for every built-in effect.
@@ -94,20 +94,20 @@ EFFECT_INFO: Dict[str, Tuple[str, str]] = {
     "Breathing": ("Calm", "Slow fade in and out, like breathing."),
     "Color Wave": ("Flow", "A wave of brightness travels across the zones."),
     "Spectrum Cycle": ("Flow", "Cycles through every hue of the rainbow."),
-    "Squad Comms": ("Energetic", "Four squadmates on voice chat: each zone glows steadily and lights up when it is talking."),
-    "Shield Up": ("Energetic", "A humming energy shield that stays up. Now and then something hits it, and it charges back."),
+    "Flip Board": ("Energetic", "Bold blocks of colour that flip over one by one, like an old departure board."),
+    "RGB Split": ("Flow", "White light pulled apart into your first and last colours, with a clean white seam between them."),
     "Prismatic Aurora": ("Nature", "Shimmering northern-lights ribbons that drift around each zone's colour."),
     "Plasma Pulse": ("Flow", "Your colours ripple and shift like plasma."),
     "Cyber Glitch": ("Energetic", "Glitchy strobes and digital snaps."),
     "Cosmic Starlight": ("Calm", "Zones twinkle at random like stars."),
     "Binary Cascade": ("Energetic", "Fast falling data streams."),
     "Solar Flare": ("Nature", "Turbulent flickering flames in the profile's colours, flaring white-hot at the peaks."),
-    "Power Shift": ("Reactive", "A fixed amount of power: press keys and it flows to that zone, the rest drop to a low glow."),
+    "Neon Core": ("Calm", "WASD burns white-hot and the other zones are its halo. A new halo colour spreads out every 14 s."),
     "Lava Lamp": ("Calm", "Your colours slowly blend into each other like wax in a lava lamp."),
-    "Final Circle": ("Energetic", "The storm closes in from both ends until one zone is left. The winner changes every match."),
+    "Shatter": ("Energetic", "One solid colour cracks, bursts into splinters and snaps back together as the next one."),
     "Thunderstorm": ("Nature", "Dim storm clouds in the profile's colours, broken by sudden lightning strikes."),
-    "Prestige": ("Calm", "The longer you leave it on, the better it looks. New ranks at 3, 10, 20 and 40 minutes."),
-    "Loot Drop": ("Energetic", "A crate spins through the rarity colours and lands on one. Legendary is rare."),
+    "Ink Drop": ("Calm", "Drops of colour land and soak outward through the colours already there."),
+    "Cold Start": ("Energetic", "A supercar waking up: headlights strike, needles sweep, the engine catches and idles."),
     "Dual Tone": ("Flow", "Zones 1-2 and 3-4 swap colours with a smooth crossfade."),
     "Shockwave": ("Reactive", "Each key press sends a ring of light out from its zone across the keyboard."),
     "Typing Heat": ("Reactive", "The faster you type, the hotter it glows: a dim ember of your colours at rest, white-hot at full speed."),
@@ -133,17 +133,17 @@ SEQ_PATTERN = (
 
 # Effects that were merged into a similar one or replaced by a new one. Old profiles that use them keep working.
 RETIRED_EFFECTS: Dict[str, str] = {
-    "Audio Pulse (Ambient)": "Squad Comms",
+    "Audio Pulse (Ambient)": "Flip Board",
     "Ocean Tide": "Prismatic Aurora",
     "Candlelight": "Solar Flare",
     "Rainbow Chase": "Spectrum Cycle",
-    "Comet Trail": "Shield Up",
-    "Heartbeat": "Squad Comms",
-    "Knight Rider Scanner": "Shield Up",
-    "Reactive Ripple": "Power Shift",
-    "Police Lights": "Final Circle",
-    "Sunrise Drift": "Prestige",
-    "Neon Sign": "Loot Drop",
+    "Comet Trail": "RGB Split",
+    "Heartbeat": "Flip Board",
+    "Knight Rider Scanner": "RGB Split",
+    "Reactive Ripple": "Neon Core",
+    "Police Lights": "Shatter",
+    "Sunrise Drift": "Ink Drop",
+    "Neon Sign": "Cold Start",
 }
 
 # Patterns a custom effect can be built from, with descriptions for the Library.
@@ -166,28 +166,28 @@ EFFECT_ALIASES: Dict[str, EffectType] = {
     "Emergency Strobe": EffectType.GLITCH,
     "Starfield Twinkle": EffectType.STARLIGHT,
     "Matrix Green": EffectType.CASCADE,
-    "Reactive Typing": EffectType.POWER_SHIFT,
+    "Reactive Typing": EffectType.NEON_CORE,
     "Vanguard Protocol": EffectType.APEX_OVERDRIVE,
     "Apex Protocol": EffectType.APEX_OVERDRIVE,
     "Vanguard": EffectType.APEX_OVERDRIVE,
     "Apex Overdrive": EffectType.APEX_OVERDRIVE,
-    "Audio Pulse (Ambient)": EffectType.SQUAD_COMMS,
-    "Audio Pulse": EffectType.SQUAD_COMMS,
+    "Audio Pulse (Ambient)": EffectType.FLIP_BOARD,
+    "Audio Pulse": EffectType.FLIP_BOARD,
     "Ocean Tide": EffectType.AURORA,
     "Candlelight": EffectType.SOLAR_FLARE,
     "Rainbow Chase": EffectType.SPECTRUM,
-    "Comet Trail": EffectType.SHIELD_UP,
-    "Heartbeat": EffectType.SQUAD_COMMS,
-    "Knight Rider Scanner": EffectType.SHIELD_UP,
-    "Reactive Ripple": EffectType.POWER_SHIFT,
-    "Police Lights": EffectType.FINAL_CIRCLE,
-    "Sunrise Drift": EffectType.PRESTIGE,
-    "Neon Sign": EffectType.LOOT_DROP,
+    "Comet Trail": EffectType.RGB_SPLIT,
+    "Heartbeat": EffectType.FLIP_BOARD,
+    "Knight Rider Scanner": EffectType.RGB_SPLIT,
+    "Reactive Ripple": EffectType.NEON_CORE,
+    "Police Lights": EffectType.SHATTER,
+    "Sunrise Drift": EffectType.INK_DROP,
+    "Neon Sign": EffectType.COLD_START,
 }
 
 # Effects that need the keyboard watcher running.
 KEY_EFFECTS = frozenset({
-    EffectType.POWER_SHIFT, EffectType.APEX_OVERDRIVE, EffectType.SHOCKWAVE,
+    EffectType.APEX_OVERDRIVE, EffectType.SHOCKWAVE,
     EffectType.TYPING_HEAT, EffectType.HEATMAP, EffectType.CHAMELEON,
     EffectType.ECLIPSE, EffectType.RIFT, EffectType.DRAGONFIRE, EffectType.TARGET_LOCK,
     EffectType.ECHO,
@@ -221,9 +221,8 @@ TARGET_MISS = (255, 0, 20)
 TARGET_COMBO_TIMEOUT = 4.0      # seconds without a hit before the combo resets
 
 # Effects that draw from their own palette instead of the profile's zone colours.
-# Only the two whose look *is* their palette (a rainbow, loot rarities) keep it; the rest run on
-# the profile's colours.
-OWN_COLOR_EFFECTS = frozenset({"Spectrum Cycle", "Loot Drop"})
+# Only the rainbow, whose look *is* its palette, keeps it; the rest run on the profile's colours.
+OWN_COLOR_EFFECTS = frozenset({"Spectrum Cycle"})
 
 # O-M-E-N in Morse code as on/off units: dot = 1 on, dash = 3 on, 1 off inside a letter,
 # 3 off between letters and 7 off before it repeats.
@@ -462,10 +461,9 @@ class AnimationEngine:
         self._last_heat_tick: float = time.perf_counter()
         self._flash_until: List[float] = [0.0, 0.0, 0.0, 0.0]
         self._next_flash_tick: float = 0.0
-        self._moment_clock: float = 0.0                          # Game Moments: seconds played, at the set speed
-        self._moment_last: Optional[float] = None                # None starts a new round
-        self._moment_seed: int = random.randrange(1 << 20)       # so every launch plays other rounds
-        self._power_grid = moments.PowerGrid()                   # Power Shift: how the power is shared out
+        self._show_clock: float = 0.0                          # Showpieces: seconds played, at the set speed
+        self._show_last: Optional[float] = None                # None starts from the beginning
+        self._show_seed: int = random.randrange(5000)       # so every launch looks different
 
         # Keystroke effects: individual presses (not holds) recorded by _register_press
         self._keys_down: set = set()
@@ -495,8 +493,8 @@ class AnimationEngine:
     @effect.setter
     def effect(self, value: EffectType):
         if value != self._effect:
-            self._moment_last = None
-            self._moment_seed = random.randrange(1 << 20)
+            self._show_last = None
+            self._show_seed = random.randrange(5000)
         self._effect = value
         self._wake.set()
 
@@ -663,8 +661,6 @@ class AnimationEngine:
         self._hue_target += 0.06
         if self.effect == EffectType.TARGET_LOCK:
             self._target_press(zone, now)
-        elif self.effect == EffectType.POWER_SHIFT:
-            self._power_grid.press(zone)
 
     def _target_press(self, zone: int, now: float):
         """Target Lock: a press in the lit zone is a hit (combo up, new target); any other zone is a miss."""
@@ -1113,9 +1109,9 @@ class AnimationEngine:
             lvl = (1.0 if MORSE_UNITS[unit] else 0.06) * bri
             return [(int(r * lvl), int(g * lvl), int(b * lvl)) for (r, g, b) in self.zone_colors]
 
-        elif self.effect in (EffectType.LOOT_DROP, EffectType.FINAL_CIRCLE, EffectType.SHIELD_UP,
-                             EffectType.SQUAD_COMMS, EffectType.PRESTIGE, EffectType.POWER_SHIFT):
-            return self._compute_moment_frame(t, bri)
+        elif self.effect in (EffectType.COLD_START, EffectType.SHATTER, EffectType.RGB_SPLIT,
+                             EffectType.FLIP_BOARD, EffectType.INK_DROP, EffectType.NEON_CORE):
+            return self._compute_show_frame(t, bri)
 
         elif self.effect in (EffectType.CRADLE, EffectType.ORBIT, EffectType.SEQUENCER,
                              EffectType.CHARGE_UP, EffectType.ECHO):
@@ -1129,34 +1125,29 @@ class AnimationEngine:
 
         return self.zone_colors
 
-    def _compute_moment_frame(self, t: float, bri: float) -> List[Tuple[int, int, int]]:
-        """Game Moments (see game_moments.py): two play rounds, the other four stay lit all the time."""
+    def _compute_show_frame(self, t: float, bri: float) -> List[Tuple[int, int, int]]:
+        """The Showpiece effects (see showpieces.py)."""
         zc = self.zone_colors
-        # Rounds run on their own clock: picking the effect starts a new round, and moving the
-        # speed slider changes the pace without jumping to another moment of the round.
-        if self._moment_last is None:
-            self._moment_clock, self._moment_last = 0.0, t
-        self._moment_clock += max(0.0, t - self._moment_last) * self.speed
-        self._moment_last = t
-        st = self._moment_clock
+        # They run on their own clock: picking the effect starts it from the beginning, and moving
+        # the speed slider changes the pace without jumping to another moment.
+        if self._show_last is None:
+            self._show_clock, self._show_last = 0.0, t
+        self._show_clock += max(0.0, t - self._show_last) * self.speed
+        self._show_last = t
+        st = self._show_clock
 
-        def split(length):
-            return self._moment_seed + int(st // length), st % length
-
-        if self.effect == EffectType.LOOT_DROP:
-            cells = moments.loot_drop(*split(moments.LOOT_ROUND))
-        elif self.effect == EffectType.FINAL_CIRCLE:
-            cells = moments.final_circle(*split(moments.CIRCLE_ROUND), zc)
-        elif self.effect == EffectType.PRESTIGE:
-            cells = moments.prestige(st, zc)                      # ranks count from when you picked it
-        elif self.effect == EffectType.POWER_SHIFT:
-            now = time.perf_counter()
-            held = [now - pressed < 0.06 for pressed in self._zone_press_times]
-            cells = self._power_grid.frame(now, st, zc, held)
+        play, slot, rounds = {
+            EffectType.NEON_CORE: (show.neon_core, show.CORE_SLOT, False),
+            EffectType.FLIP_BOARD: (show.flip_board, show.FLIP_SLOT, False),
+            EffectType.RGB_SPLIT: (show.rgb_split, show.SPLIT_SLOT, False),
+            EffectType.INK_DROP: (show.ink_drop, show.INK_SLOT, False),
+            EffectType.COLD_START: (show.cold_start, show.START_SLOT, True),
+            EffectType.SHATTER: (show.shatter, show.SHATTER_SLOT, True),
+        }[self.effect]
+        if rounds:                                                # Cold Start and Shatter start at the beginning
+            cells = play(self._show_seed + int(st // slot), st % slot, zc)
         else:
-            play, slot = ((moments.shield_up, moments.SHIELD_SLOT) if self.effect == EffectType.SHIELD_UP
-                          else (moments.squad_comms, moments.COMMS_SLOT))
-            cells = play(st + (self._moment_seed % 5000) * slot, zc)
+            cells = play(st + self._show_seed * slot, zc)
         frames = []
         for (col, lvl, white) in cells:
             r, g, b = interpolate_rgb(col, (255, 255, 255), white)
