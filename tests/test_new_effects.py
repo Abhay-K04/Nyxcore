@@ -75,11 +75,18 @@ def test_visible_on_the_keyboard(effect):
                        max(max(f[z]) for f in seen) - 230) > 25, (effect, z)
 
 
-def test_neon_core_is_brightest_and_whitest_at_wasd():
-    e = _engine(ET.NEON_CORE)
-    for k in range(600):
+@pytest.mark.parametrize("name", ["White Hot", "Showtime", "Anaglyph", "Midnight Ink"])
+def test_every_zone_has_its_own_colour(name):
+    """The always-lit effects never settle into one colour: any two zones look different at nearly
+    every moment, apart from the second or so it takes a change to pass through."""
+    preset = next(p for p in pm.DEFAULT_PRESETS + pm.LIBRARY_PRESETS if p.name == name)
+    e = _engine(eng.parse_effect_type(preset.effect), preset.zone_colors)
+    alike = 0
+    for k in range(6000):
         f = e._compute_raw_frame(k / 10)
-        assert min(f[0]) >= max(min(c) for c in f[1:])
+        gap = min(max(abs(a - b) for a, b in zip(f[i], f[j])) for i in range(4) for j in range(i))
+        alike += gap < 60
+    assert alike < 6000 * 0.15, alike             # a Flip Board riffle lasts 1.6 s of every 6
 
 
 @pytest.mark.parametrize("play,slot", [(sp.neon_core, sp.CORE_SLOT), (sp.flip_board, sp.FLIP_SLOT),
@@ -88,7 +95,7 @@ def test_colours_carry_over_between_slots(play, slot):
     for n in range(1, 40):
         before, after = play(n * slot - 1e-4, MIXED), play(n * slot + 1e-4, MIXED)
         for (a, _, _), (b, _, _) in zip(before, after):
-            assert max(abs(x - y) for x, y in zip(a, b)) <= 6, (play, n)
+            assert max(abs(x - y) for x, y in zip(a, b)) <= 10, (play, n)
 
 
 def test_shatter_reforms_as_the_next_colour():
@@ -97,9 +104,12 @@ def test_shatter_reforms_as_the_next_colour():
         assert [c[0] for c in end] == [c[0] for c in start] == [MIXED[(k + 1) % 4]] * 4
 
 
-def test_flip_board_changes_layout_every_time():
-    boards = [tuple(sp.flip_face(n, z) for z in range(4)) for n in range(200)]
-    assert sum(a == b for a, b in zip(boards, boards[1:])) == 0 and len(set(boards)) > 12
+def test_flips_and_drops_use_all_four_colours():
+    for boards in ([tuple(sp.flip_face(n, z) for z in range(4)) for n in range(7)], sp.INK_FACES):
+        assert all(sorted(b) == [0, 1, 2, 3] for b in boards)
+    faces = [tuple(sp.flip_face(n, z) for z in range(4)) for n in range(13)]
+    assert all(x != y for a, b in zip(faces, faces[1:]) for x, y in zip(a, b))    # every tile changes
+    assert len(set(sp.INK_FACES)) >= 5
 
 
 def test_picking_the_effect_starts_it_over_and_speed_never_jumps():

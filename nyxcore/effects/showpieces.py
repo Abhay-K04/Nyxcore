@@ -2,7 +2,7 @@
 Showpieces: Neon Core, Flip Board, RGB Split, Ink Drop, Cold Start and Shatter.
 
 Designed for how they look at a glance on four big zones. The first four are made to be left on
-and stay lit; Cold Start and Shatter play a sequence and restart. All are pure functions of time
+and stay lit, with a different one of the profile's colours on every zone; Cold Start and Shatter play a sequence and restart. All are pure functions of time
 (numbered slots seed the random choices), so any frame can be computed on its own.
 
 A frame is four (colour, level, white) tuples: level 0..1 scales the colour, white 0..1 washes it
@@ -21,7 +21,7 @@ WHITE: Colour = (255, 255, 255)
 # Seconds per slot at 1.0x (a slot is one colour change, flip, drop or full sequence).
 CORE_SLOT = 14.0
 FLIP_SLOT = 6.0
-SPLIT_SLOT = 9.0
+SPLIT_SLOT = 7.0
 INK_SLOT = 5.0
 START_SLOT = 14.0
 SHATTER_SLOT = 10.0
@@ -46,96 +46,139 @@ def mix(a: Colour, b: Colour, t: float) -> Colour:
 
 
 def neon_core(t: float, zc: Sequence[Colour]) -> List[Cell]:
-    """WASD burns white-hot like the inside of a neon tube, and the other zones are its halo,
-    deeper with distance. Every 14 s the core flares and a new halo colour spreads out from it."""
+    """Four neon tubes, one colour each, with WASD burning hottest. Every few seconds an electric
+    arc jumps from WASD down the row and makes the tubes stutter. Every 14 s WASD flares and the
+    other three zones trade colours."""
     n = int(t // CORE_SLOT)
     u = t - n * CORE_SLOT
     cells: List[Cell] = [(zc[0], 0.92 + 0.03 * math.sin(t * 1.1) + 0.05 * math.exp(-u * 1.5),
-                          0.62 + 0.33 * math.exp(-u * 1.5))]
+                          0.42 + 0.50 * math.exp(-u * 1.5))]
     for i in range(1, 4):
-        since = u - 0.35 * i
-        col = mix(zc[1 + (n + 2) % 3], zc[1 + n % 3], smooth(since / 0.9))
+        since = u - 0.22 * i
+        col = mix(zc[1 + (i + n + 1) % 3], zc[1 + (i + n + 2) % 3], smooth(since / 0.7))
         surge = smooth(since / 0.25) * math.exp(-max(0.0, since) * 1.3)
-        glow = (0.86, 0.64, 0.46)[i - 1] + 0.05 * math.sin(t * 1.1 - i * 0.7)
+        glow = 0.74 + 0.07 * math.sin(t * 1.1 - i * 1.3)
         cells.append((col, glow + (1.0 - glow) * 0.6 * surge, 0.35 * surge))
+    for j in range(3):                                               # the arcs
+        at = 3.2 + 3.5 * j + 1.2 * rnd(n, 1, j)
+        for i in range(4):
+            since = u - at - 0.16 * i
+            if since <= 0.0:
+                continue
+            col, lvl, white = cells[i]
+            if i and 0.25 < since < 0.95 and rnd(n * 3 + j, 10 + i, int(since / 0.17)) < 0.5:
+                lvl *= 0.58
+            spark = smooth(since / 0.04) * math.exp(-since * 6.0)
+            cells[i] = (col, lvl + (1.0 - lvl) * spark, white + (0.90 - white) * spark)
     return cells
 
 
-# Flip Board layouts: which of the profile's colours each zone shows (rotated by a random step).
-FLIP_LAYOUTS = ((0, 0, 0, 0), (0, 0, 1, 1), (0, 1, 0, 1), (0, 1, 1, 0), (0, 1, 2, 3), (0, 2, 2, 2))
+# Flip Board layouts: the profile colour each zone shows. All four are always there, and every
+# tile gets a new colour from one layout to the next.
+FLIP_LAYOUTS = ((0, 1, 2, 3), (1, 0, 3, 2), (3, 2, 1, 0), (2, 3, 0, 1), (1, 2, 3, 0), (3, 0, 1, 2))
 
 
 def flip_face(n: int, zone: int) -> int:
-    """The colour index zone shows after flip n. Two boards in a row never use the same layout."""
-    layout = n * 5 % 6
-    return (FLIP_LAYOUTS[layout][zone] + int(rnd(n, 2) * 4)) % 4
+    """The colour index zone shows after flip n."""
+    return FLIP_LAYOUTS[n % 6][zone]
 
 
 def flip_board(t: float, zc: Sequence[Colour]) -> List[Cell]:
-    """Bold blocks of solid colour. Every 6 s they flip over one after another, like the tiles of
-    an old departure board, and show a new layout: one colour, halves, stripes or all four."""
+    """Four bold tiles, each a different solid colour. Every 6 s they riffle through the colours one
+    after another, like an old departure board, and slam down in new places. In between, one tile
+    lifts, catches the light and drops back."""
     n = int(t // FLIP_SLOT)
     u = t - n * FLIP_SLOT
     cells: List[Cell] = []
     for i in range(4):
         order = i if rnd(n, 3) < 0.5 else 3 - i
-        x = max(0.0, min(1.0, (u - 0.24 * order) / 0.5))             # 0 old face .. 1 new face
-        face = flip_face(n if x >= 0.5 else n - 1, i)
+        x = max(0.0, min(4.0, (u - 0.20 * order) / 0.25))            # four quick flips per tile
+        board = n + (-1, 1, 3, 4, 0)[int(x + 0.5)]
         opened = abs(math.cos(math.pi * x))
-        land = math.exp(-max(0.0, u - 0.24 * order - 0.5) * 5.0) if x >= 1.0 else 0.0
-        cells.append((zc[face], 0.25 + 0.60 * opened + 0.15 * land, 0.45 * land))
+        land = 0.0
+        if x >= 4.0:
+            land = math.exp(-(u - 0.20 * order - 1.0) * 4.0)
+            lift = (u - 3.3 - 0.8 * rnd(n, 4)) / 0.5
+            if i == int(rnd(n, 5) * 4) and lift > 0.0:
+                opened = 1.0 - 0.6 * math.sin(math.pi * min(1.0, lift))
+                land = math.exp(-(lift - 1.0) * 2.0) if lift >= 1.0 else 0.0
+        cells.append((zc[flip_face(board, i)], 0.25 + 0.55 * opened + 0.20 * land, 0.65 * land))
     return cells
 
 
 def rgb_split(t: float, zc: Sequence[Colour]) -> List[Cell]:
-    """White light pulled apart like a 3D-glasses picture: one side leans to your first colour,
-    the other to your last, with a clean white seam gliding between them. Now and then the
-    picture tears, jumps, and snaps back together."""
+    """White light split into your four colours, one per zone. A white seam sweeps back and forth
+    with coloured fringes at its edges. Every 7 s the picture tears: the colours jump between
+    zones, collapse into pure white, and fan out again from the middle."""
     n = int(t // SPLIT_SLOT)
     u = t - n * SPLIT_SLOT
-    seam = 1.5 + 1.25 * math.sin(t * 0.45)
-    at = 3.0 + 3.0 * rnd(n, 1)
-    tear = u - at
+    seam = 1.5 + 2.3 * math.sin(t * 0.8)
+    tear = u - 1.5 - 2.5 * rnd(n, 1)
     torn = 0.0 <= tear < 1.6
-    if torn:
-        seam = 4.0 * rnd(n, 2, int(tear / 0.2)) - 0.5                # the seam jumps every 0.2 s
-    snap = math.exp(-(tear - 1.6) * 3.0) if tear >= 1.6 else 0.0
     cells: List[Cell] = []
     for i in range(4):
         d = i - seam
-        apart = (1.0 - math.exp(-d * d * 1.6)) * (1.0 - snap)
-        side = zc[0] if d < 0 else zc[3]
-        lvl = 0.80 + 0.04 * math.sin(t * 0.9 + i)
-        if torn and rnd(n, 10 + i, int(tear / 0.2)) < 0.45:          # torn strips show the middle colours
-            side = zc[1] if d < 0 else zc[2]
-            apart = 1.0
+        fringe = 0.35 * math.exp(-((abs(d) - 0.9) ** 2) * 6.0)
+        col = mix(zc[i], zc[(i + 1) % 4] if d < 0.0 else zc[(i + 3) % 4], fringe)
+        wash = 0.85 * math.exp(-d * d * 3.0)
+        lvl = 0.76 + 0.24 * wash
+        snap = 0.0
+        if tear >= 1.6:                                              # white, then the colours fan out
+            snap = math.exp(-max(0.0, tear - 1.65 - 0.16 * abs(i - 1.5)) * 3.0)
+        if torn:                                                     # a new jumble every 0.2 s
+            step = int(tear / 0.2)
+            col = zc[flip_face(1 + step + int(rnd(n, 2) * 6), i)]
+            wash = 0.6 if int(rnd(n, 3, step) * 4) == i else 0.0
             lvl = 0.95
-        cells.append((mix(WHITE, side, apart), lvl + (1.0 - lvl) * snap, 0.0))
+        cells.append((mix(col, WHITE, max(wash, 0.9 * snap)), lvl + (1.0 - lvl) * snap, 0.0))
     return cells
 
 
-def _ink(m: int) -> int:
-    return (m + m // 4) % 4                                          # never the same colour twice in a row
+# Ink Drop: each drop moves three of the four colours round one place, so no two zones ever match.
+# The zones that take part, in the order the ink reaches them.
+INK_MOVES = ((0, 1, 2), (3, 2, 1), (1, 0, 3), (2, 3, 0), (0, 2, 3), (3, 1, 0))
+
+
+def _ink_faces() -> List[Tuple[int, ...]]:
+    """The colour on each zone before every drop, over one full cycle back to the start."""
+    faces = [(0, 1, 2, 3)]
+    while len(faces) == 1 or faces[-1] != faces[0] or (len(faces) - 1) % len(INK_MOVES):
+        now = list(faces[-1])
+        a, b, c = INK_MOVES[(len(faces) - 1) % len(INK_MOVES)]
+        now[a], now[b], now[c] = faces[-1][c], faces[-1][a], faces[-1][b]
+        faces.append(tuple(now))
+    return faces[:-1]
+
+
+INK_FACES = _ink_faces()
 
 
 def ink_drop(t: float, zc: Sequence[Colour]) -> List[Cell]:
-    """Drops of colour land on the keyboard and soak outward through whatever was there before.
-    A new drop falls before the last one has dried, so two or three colours are always meeting."""
+    """Four colours, one per zone, that soak into each other. Every 5 s a drop lands with a splash,
+    two bright ripples run across the keyboard and the colours it touches move one zone along.
+    Smaller drips sparkle until the next one."""
     n = int(t // INK_SLOT)
+    u = t - n * INK_SLOT
+    here, there = INK_FACES[n % len(INK_FACES)], INK_FACES[(n + 1) % len(INK_FACES)]
+    move = INK_MOVES[n % len(INK_MOVES)]
     cells: List[Cell] = []
     for i in range(4):
-        col, lvl, white = zc[_ink(n + 95)], 0.66, 0.0
-        for m in range(n - 4, n + 1):
-            since = t - m * INK_SLOT
-            dist = abs(i - int(rnd(m, 1) * 4))
-            soak = smooth((since - 1.7 * dist) / 2.6)
-            col = mix(col, zc[_ink(m + 100)], soak)
-            lvl += 0.26 * 4.0 * soak * (1.0 - soak) * (0.8 ** dist)  # the wet edge glows
-            if dist == 0:
-                splash = smooth(since / 0.08) * math.exp(-since * 3.0)
-                lvl += 0.30 * splash
-                white = max(white, 0.60 * splash)
-        cells.append((col, min(1.0, lvl), white))
+        lvl, white, soak = 0.72 + 0.05 * math.sin(t * 0.8 + i * 1.7), 0.0, 0.0
+        if i in move:
+            soak = smooth((u - 0.20 * move.index(i)) / 2.2)
+            wet = 4.0 * soak * (1.0 - soak)                          # the wet edge glows and bubbles
+            lvl += wet * (0.16 + 0.07 * math.sin(t * 9.0 + i * 2.0))
+        dist = abs(i - move[0])
+        for delay, force in ((0.0, 0.85), (0.6, 0.5)):               # splash and ripples
+            since = u - delay - 0.20 * dist
+            if since > 0.0:
+                white = max(white, force * (0.85 ** dist) * smooth(since / 0.05) * math.exp(-since * 4.5))
+        for j in range(2):                                           # drips
+            since = u - 2.5 - 0.9 * j - 0.6 * rnd(n, 1, j)
+            if since > 0.0 and int(rnd(n, 2, j) * 4) == i:
+                white = max(white, 0.6 * smooth(since / 0.05) * math.exp(-since * 5.0))
+        lvl += (1.0 - lvl) * white
+        cells.append((mix(zc[here[i]], zc[there[i]], soak), min(1.0, lvl), white))
     return cells
 
 
