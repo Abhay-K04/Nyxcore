@@ -1,9 +1,10 @@
 """
-Game Moments: Loot Drop, Final Circle, Boss Fight, Bomb Defuse, Detected and Last Mag.
+Game Moments: Loot Drop, Final Circle, Shield Up, Prestige, Squad Comms and Power Shift.
 
-The first five play rounds. Each is a pure function of time: a round's number seeds its random
-choices, so every round differs but any frame can be computed on its own, at any frame rate.
-Last Mag runs on key presses and keeps a small magazine per zone.
+Loot Drop and Final Circle play rounds that end and restart. A round's number seeds its random
+choices, so every round differs. The other four are made to be left on: every zone stays lit all
+the time, and small events pass through the light. All but Power Shift, which follows your key
+presses, are pure functions of time, so any frame can be computed on its own, at any frame rate.
 
 A frame is four (colour, level, white) tuples: level 0..1 scales the colour, white 0..1 washes it
 toward white. OMEN's helper reads colours only 7-8 times a second, so nothing that matters at
@@ -19,9 +20,6 @@ Cell = Tuple[Colour, float, float]
 # Round length in seconds at 1.0x.
 LOOT_ROUND = 9.0
 CIRCLE_ROUND = 12.0
-BOSS_ROUND = 14.0
-BOMB_ROUND = 13.0
-DETECTED_ROUND = 14.0
 
 # Loot Drop's rarities: common, uncommon, rare, epic, legendary, and the chance of each.
 RARITY: Tuple[Colour, ...] = ((150, 165, 180), (40, 220, 60), (0, 110, 255), (170, 0, 255), (255, 165, 0))
@@ -29,10 +27,6 @@ RARITY_ODDS = (0.42, 0.28, 0.17, 0.09, 0.04)
 CRATE: Colour = (150, 120, 90)
 LOOT_STEPS = 16          # items that pass by before it stops
 LOOT_ZONE = 2            # the item that stops here is the one you win
-
-MAG_SIZE = 12
-RELOAD_S = 1.6
-TOP_UP_S = 3.0           # a half-used magazine reloads after this long without a shot
 
 
 def rnd(a: int, b: int = 0, c: int = 0) -> float:
@@ -170,191 +164,148 @@ def final_circle(k: int, u: float, zc: Sequence[Colour]) -> List[Cell]:
     return cells
 
 
-# --------------------------------------------------------------- Boss Fight
+# ---------------------------------------------------------------- Shield Up
 
-def boss_hits(k: int) -> List[Tuple[float, float]]:
-    """Round k as (time, health after it) steps, on a 4-zone health bar. Some bosses heal once."""
-    heals = rnd(k, 1) < 0.4
-    changes = [-0.45] * 7 + [1.35] + [-1.10, -1.10] if heals else [-0.40] * 10
-    health, steps = 4.0, []
-    for j, change in enumerate(changes):
-        health = max(0.0, health + change)
-        at = 2.0 + j * 0.92 + 0.3 * rnd(k, 2, j)
-        steps.append((at, 0.0 if j == len(changes) - 1 else health))
-    return steps
+SHIELD_SLOT = 7.0        # one impact somewhere in every 7 s
 
 
-def boss_fight(k: int, u: float, zc: Sequence[Colour]) -> List[Cell]:
-    steps = boss_hits(k)
-    before, health, hit_at = 4.0, 4.0, -9.0
-    for at, after in steps:
-        if u >= at:
-            before, health, hit_at = health, after, at
-    age = u - hit_at
-    healing = health > before
-    shown = before + (health - before) * smooth(age / (0.7 if healing else 0.12))
-    ghost = shown if healing else health + (before - health) * (1.0 - smooth((age - 0.25) / 0.4))
-    # The bar wears one of your colours per phase: right zone at full health, WASD when enraged.
-    phase = max(0, min(3, int(math.ceil(shown)) - 1))
-    col = zc[phase]
-    rage = 0.30 * (0.5 + 0.5 * math.sin(u * 2.0 * math.pi * 2.4)) if 0.0 < shown <= 1.0 else 0.0
-    dead = u - steps[-1][0]
+def shield_hit(n: int) -> Tuple[float, int, bool]:
+    """Impact n: when it lands inside its slot, on which zone, and whether it is a heavy one."""
+    return 1.5 + 3.0 * rnd(n, 1), int(rnd(n, 2) * 4), rnd(n, 3) < 0.2
+
+
+def shield_up(t: float, zc: Sequence[Colour]) -> List[Cell]:
+    """A humming energy shield. Now and then something hits it: a flash, a ripple through the
+    other zones, a short dip, and the shield charges back up."""
+    n = int(t // SHIELD_SLOT)
+    at, zone, heavy = shield_hit(n)
+    age = t - n * SHIELD_SLOT - at
     cells: List[Cell] = []
     for i in range(4):
-        if dead > 0.0:                                              # one last flash, then it crumbles
-            fall = 0.5 + 0.9 * rnd(k, 5, i)
-            lvl = math.exp(-max(0.0, dead - fall) * 3.5) * (1.0 - smooth((u - 13.4) / 0.6))
-            cells.append((zc[0], lvl * (0.35 + 0.65 * math.exp(-dead * 1.5)), 0.95 * math.exp(-dead * 2.2)))
-            continue
-        fill = max(0.0, min(1.0, shown - i))
-        lost = max(0.0, min(1.0, ghost - i)) - fill
-        intro = smooth((u - 0.2 - 0.3 * i) / 0.3)
-        lvl = (0.05 + 0.75 * fill - rage * fill) * intro + 0.45 * lost
-        white = 0.6 * lost
-        if hit_at > 0.0:
-            white += (0.35 if healing else 0.60) * math.exp(-age * 5.0) * fill
+        lvl, white = 0.74 + 0.06 * math.sin(t * 1.3 + i * 0.9), 0.0
+        dist = abs(i - zone)
+        since = age - 0.12 * dist
+        if since > 0.0:
+            force = 1.0 if heavy else (1.0, 0.5, 0.25, 0.12)[dist]
+            flash = force * smooth(since / 0.06) * math.exp(-since * 4.5)
+            dip = (0.31 if heavy else 0.28 * force) * smooth(since / 0.3) * (1.0 - smooth((since - 0.9) / 1.0))
+            charge = 0.22 * force * math.exp(-((since - 1.75) ** 2) * 30.0)
+            lvl += (1.0 - lvl) * flash - dip + charge
+            white = 0.85 * flash + charge
+        cells.append((zc[i], lvl, white))
+    return cells
+
+
+# ----------------------------------------------------------------- Prestige
+
+# Seconds until each rank: 3, 10, 20 and 40 minutes with the effect left on.
+PRESTIGE_AT = (180.0, 600.0, 1200.0, 2400.0)
+# Which of the profile's colours each zone wears, rank by rank.
+PRESTIGE_LOOK = ((0, 0, 0, 0), (0, 0, 3, 3), (0, 1, 3, 3), (0, 1, 2, 3), (0, 1, 2, 3))
+
+
+def prestige_rank(t: float) -> int:
+    return sum(t >= at for at in PRESTIGE_AT)
+
+
+def prestige(t: float, zc: Sequence[Colour]) -> List[Cell]:
+    """The longer it stays on, the better it looks: one colour at first, then a new colour or
+    finish with every rank, each announced by a burst of light."""
+    rank = prestige_rank(t)
+    since = t - PRESTIGE_AT[rank - 1] if rank else t
+    cells: List[Cell] = []
+    for i in range(4):
+        col = zc[PRESTIGE_LOOK[rank][i]]
+        if rank == 4:                                               # top rank: the colours tour the keyboard
+            turn = since / 12.0
+            step = int(turn)
+            col = mix(zc[(i + step) % 4], zc[(i + step + 1) % 4], smooth((turn - step - 0.75) / 0.25))
+        lvl = 0.70 + (0.05 + 0.02 * rank) * math.sin(t * 0.8 - i * 0.9)
+        # Polish: a glint slides across, brighter and more often with every rank.
+        head = (t % (15.0, 12.0, 10.0, 8.0, 6.0)[rank]) * 3.5 - 1.5
+        glint = math.exp(-((i - head) ** 2) * 1.4)
+        lvl += 0.25 * glint
+        white = (0.21 + 0.06 * rank) * glint
+        up = since - 0.18 * i
+        if rank and up < 4.0:                                       # rank up
+            old = zc[PRESTIGE_LOOK[rank - 1][i]]
+            col = mix(old, col, smooth(up / 0.25))
+            burst = smooth(up / 0.12) * math.exp(-max(0.0, up) * 1.6)
+            lvl += (1.0 - lvl) * burst
+            white += (0.90 - white) * burst
         cells.append((col, lvl, white))
     return cells
 
 
-# -------------------------------------------------------------- Bomb Defuse
+# -------------------------------------------------------------- Squad Comms
 
-BOMB_CUTS = (3.0, 5.4, 7.6)
-BOMB_END = 10.0
-
-
-def bomb_order(k: int) -> List[int]:
-    """The order the wires are cut in; the last one decides everything."""
-    return sorted(range(4), key=lambda z: rnd(k, 1, z))
+COMMS_SLOT = 2.6
+COMMS_ALL = 4
 
 
-def bomb_defused(k: int) -> bool:
-    return rnd(k, 2) < 0.6
+def comms_speaker(n: int) -> int:
+    """Who talks in slot n: a zone, COMMS_ALL when everyone laughs, or -1 for a quiet moment."""
+    roll = rnd(n, 1)
+    if roll < 0.22:
+        return -1
+    if roll > 0.93:
+        return COMMS_ALL
+    return int(rnd(n, 2) * 4)
 
 
-def bomb_defuse(k: int, u: float, zc: Sequence[Colour]) -> List[Cell]:
-    order = bomb_order(k)
-    last = order[3]
-    beat = (0.9 * u + 0.085 * u * u) % 1.0                          # the timer: 0.9 to 2.6 ticks a second
-    tick = math.exp(-beat * 4.0)
-    out = 1.0 - smooth((u - 12.4) / 0.6)
+def squad_comms(t: float, zc: Sequence[Colour]) -> List[Cell]:
+    """Four squadmates on voice chat, one per zone. Each zone glows steadily and lights up in the
+    rhythm of speech when it is that player's turn; sometimes everybody laughs at once."""
+    n = int(t // COMMS_SLOT)
+    u = t - n * COMMS_SLOT
+    who = comms_speaker(n)
+    length = 1.5 + 0.9 * rnd(n, 3)
     cells: List[Cell] = []
     for i in range(4):
-        if u < BOMB_END:
-            lvl = smooth((u - 0.1 * i) / 0.3) * (0.30 + 0.45 * tick)
-            white = 0.0
-            if i != last:
-                since = u - BOMB_CUTS[order.index(i)]
-                if since > 0.0:                                     # snip: a spark, then dark
-                    lvl, white = 0.02 + 0.95 * math.exp(-since * 6.0), 0.9 * math.exp(-since * 6.0)
-            elif u > BOMB_END - 0.6:                                # the last wire: everything holds its breath
-                lvl += (0.12 - lvl) * smooth((u - BOMB_END + 0.6) / 0.15)
-            cells.append((zc[i], lvl, white))
-            continue
-        since = u - BOMB_END - (0.35 if bomb_defused(k) else 0.09) * abs(i - last)
-        rest = 0.12 if i == last else 0.02
-        if since <= 0.0:
-            cells.append((zc[i], rest, 0.0))
-        elif bomb_defused(k):                                       # safe: your colours come back, slowly
-            cells.append((zc[i], (rest + (0.80 - rest) * smooth(since / 0.7)) * out, 0.0))
-        else:                                                       # wrong wire
-            rumble = 0.75 + 0.25 * math.sin(since * 15.0 + i * 2.0)
-            burst = smooth(since / 0.08)
-            lvl = (0.05 + 0.95 * math.exp(-max(0.0, since - 0.35) * 1.5) * (rumble if since > 0.35 else 1.0))
-            cells.append((mix(zc[i], zc[last], math.exp(-since)), (rest + (lvl - rest) * burst) * out,
-                          math.exp(-since * 1.8) * burst))
+        lvl = 0.55 + 0.05 * math.sin(t * 0.9 + i * 1.9)
+        white = 0.0
+        on_air = smooth((u - 0.1) / 0.2) * (1.0 - smooth((u - length) / 0.2))
+        if who == i or who == COMMS_ALL:
+            pace = 0.24 if who == COMMS_ALL else 0.32               # seconds per syllable
+            word = int(u / pace)
+            loud = 0.35 + 0.65 * rnd(n * 5 + i, 4, word)
+            voice = loud * math.sin(math.pi * (u / pace - word)) * on_air
+            lvl += 0.10 * on_air + 0.35 * voice
+            white = 0.40 * voice
+        elif who >= 0:
+            lvl -= 0.08 * on_air                                    # the others listen
+        cells.append((zc[i], lvl, white))
     return cells
 
 
-# ----------------------------------------------------------------- Detected
+# -------------------------------------------------------------- Power Shift
 
-DETECTED_PEAK = 8.6
-
-
-def detected_caught(k: int) -> bool:
-    return rnd(k, 1) < 0.4
-
-
-def suspicion(k: int, u: float) -> float:
-    """How suspicious the guards are, 0 (nobody noticed) to 4 (all zones: full alarm)."""
-    scare = 1.0 + 0.9 * rnd(k, 2)
-    s = scare * smooth((u - 1.6) / 1.0) * (1.0 - 0.85 * smooth((u - 3.4) / 1.2))
-    top = 4.0 if detected_caught(k) else 2.7 + 0.8 * rnd(k, 3)
-    s += (top - s) * smooth((u - 5.2) / (DETECTED_PEAK - 5.2))
-    if not detected_caught(k):
-        s *= 1.0 - smooth((u - 9.4) / 2.2)
-    return s
-
-
-def detected(k: int, u: float, zc: Sequence[Colour]) -> List[Cell]:
-    s = suspicion(k, u)
-    alarm = u - DETECTED_PEAK if detected_caught(k) else -1.0
-    # A guard's torch drifts over the dark zones until somebody is caught.
-    torch = 1.5 - 2.3 * math.cos(u * 2.0 * math.pi / DETECTED_ROUND * 3.0)
-    edge = smooth(u / 0.5) * (1.0 - smooth((u - 13.4) / 0.6))
-    cells: List[Cell] = []
-    for i in range(4):
-        if alarm > 0.0:
-            pulse = 0.5 + 0.5 * math.cos(alarm * 2.0 * math.pi * 1.8)
-            hush = 1.0 - smooth((u - 12.4) / 0.5)
-            cells.append((zc[3], (0.10 + 0.90 * pulse) * hush * edge, 0.8 * math.exp(-alarm * 3.0)))
-            continue
-        fill = smooth(s - i)
-        # The newest zone trembles while the guards make up their minds.
-        if 0.0 < s - i < 1.0:
-            fill *= 0.80 + 0.20 * math.sin(u * 14.0)
-        beam = 0.16 * math.exp(-((i - torch) ** 2) * 1.6) * (1.0 - fill)
-        cells.append((mix(zc[i], (190, 215, 255), 0.7 if beam > fill else 0.0), (0.03 + 0.80 * fill + beam) * edge, 0.0))
-    return cells
-
-
-# ----------------------------------------------------------------- Last Mag
-
-class Magazines:
-    """Last Mag: every zone holds 12 rounds and each key press in it fires one. An empty zone goes
-    dark, then reloads in three clicks. A half-used one is topped up when you stop shooting."""
+class PowerGrid:
+    """Power Shift: the keyboard runs on a fixed amount of power. Press keys and it is routed to
+    that zone, which burns brighter while the others drop to a low glow, then it flows back."""
 
     def __init__(self) -> None:
-        self.rounds = [MAG_SIZE] * 4
-        self.shot_at = [-100.0] * 4
-        self.reload_at = [-1.0] * 4          # when the running reload began, or -1
-        self.ready_at = [-100.0] * 4         # when the last reload finished
+        self.demand = [0.0] * 4
+        self.share = [1.0] * 4               # always adds up to 4
+        self.last = -1.0
 
-    def fire(self, zone: int, now: float, speed: float = 1.0) -> None:
-        self.update(now, speed)
-        if self.rounds[zone] <= 0:
-            return                            # click: empty, and already reloading
-        self.reload_at[zone] = -1.0           # shooting interrupts a top-up
-        self.rounds[zone] -= 1
-        self.shot_at[zone] = now
-        if self.rounds[zone] == 0:
-            self.reload_at[zone] = now
+    def press(self, zone: int) -> None:
+        self.demand[zone] = min(1.5, self.demand[zone] + 0.35)
 
-    def update(self, now: float, speed: float = 1.0) -> None:
+    def frame(self, now: float, t: float, zc: Sequence[Colour], held: Sequence[bool] = ()) -> List[Cell]:
+        dt = max(0.0, min(0.1, now - self.last)) if self.last >= 0.0 else 0.0
+        self.last = now
+        want = []
         for z in range(4):
-            if self.reload_at[z] < 0.0 and self.rounds[z] < MAG_SIZE and now - self.shot_at[z] >= TOP_UP_S / speed:
-                self.reload_at[z] = self.shot_at[z] + TOP_UP_S / speed
-            if self.reload_at[z] >= 0.0 and now - self.reload_at[z] >= RELOAD_S / speed:
-                self.ready_at[z] = self.reload_at[z] + RELOAD_S / speed
-                self.rounds[z] = MAG_SIZE
-                self.reload_at[z] = -1.0
-
-    def busy(self) -> bool:
-        """True while a zone still has to reload, so the loop keeps running for it."""
-        return any(r < MAG_SIZE for r in self.rounds)
-
-    def frame(self, now: float, zc: Sequence[Colour], speed: float = 1.0) -> List[Cell]:
-        self.update(now, speed)
+            self.demand[z] *= math.exp(-dt / 1.2)
+            if held and held[z]:                                    # a held key (W to run) keeps drawing
+                self.demand[z] = max(self.demand[z], 0.8)
+            want.append(1.0 + 0.35 * math.sin(t * 0.7 + z * math.pi / 2.0) + 6.0 * self.demand[z])
+        total = sum(want)
+        ease = 1.0 - math.exp(-dt * 9.0)
         cells: List[Cell] = []
         for z in range(4):
-            left = self.rounds[z] / MAG_SIZE
-            lvl = 0.12 + 0.73 * left if self.rounds[z] else 0.0
-            if self.reload_at[z] >= 0.0:
-                x = (now - self.reload_at[z]) * speed / RELOAD_S
-                clicks = int(max(0.0, x - 0.25) / 0.25)             # dark first, then three clicks
-                lvl = max(lvl, 0.22 * clicks)
-            flash = math.exp(-(now - self.shot_at[z]) * 7.0)
-            ready = math.exp(-(now - self.ready_at[z]) * 4.0)
-            lvl = max(lvl, flash, lvl + 0.15 * ready)
-            cells.append((zc[z], lvl, max(0.75 * flash, 0.55 * ready)))
+            self.share[z] += (4.0 * want[z] / total - self.share[z]) * ease
+            s = self.share[z]
+            cells.append((zc[z], min(1.0, 0.30 + 0.32 * s), 0.45 * smooth((s - 1.4) / 1.6)))
         return cells

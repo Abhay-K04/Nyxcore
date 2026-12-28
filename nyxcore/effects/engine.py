@@ -41,21 +41,21 @@ class EffectType(Enum):
     BREATHING = "Breathing"
     COLOR_WAVE = "Color Wave"
     SPECTRUM = "Spectrum Cycle"
-    BOMB_DEFUSE = "Bomb Defuse"
-    BOSS_FIGHT = "Boss Fight"
+    SQUAD_COMMS = "Squad Comms"
+    SHIELD_UP = "Shield Up"
     AURORA = "Prismatic Aurora"
     PLASMA = "Plasma Pulse"
     GLITCH = "Cyber Glitch"
     STARLIGHT = "Cosmic Starlight"
     CASCADE = "Binary Cascade"
     SOLAR_FLARE = "Solar Flare"
-    LAST_MAG = "Last Mag"
+    POWER_SHIFT = "Power Shift"
     APEX_OVERDRIVE = "Apex Overdrive"  # Exclusive high-octane kinetic combo engine for Apex Vanguard
     # Library effects (added with the Library tab)
     LAVA_LAMP = "Lava Lamp"
     FINAL_CIRCLE = "Final Circle"
     THUNDERSTORM = "Thunderstorm"
-    DETECTED = "Detected"
+    PRESTIGE = "Prestige"
     LOOT_DROP = "Loot Drop"
     DUAL_TONE = "Dual Tone"
     # Keystroke-driven effects (they react to what you type)
@@ -83,9 +83,9 @@ class EffectType(Enum):
 
 # The original 14 effects shown on the Studio tab (the Library shows every effect).
 STUDIO_EFFECTS: Tuple[str, ...] = (
-    "Static", "Breathing", "Color Wave", "Spectrum Cycle", "Bomb Defuse", "Boss Fight",
+    "Static", "Breathing", "Color Wave", "Spectrum Cycle", "Squad Comms", "Shield Up",
     "Prismatic Aurora", "Plasma Pulse", "Cyber Glitch", "Cosmic Starlight", "Binary Cascade",
-    "Solar Flare", "Shockwave", "Last Mag",
+    "Solar Flare", "Shockwave", "Power Shift",
 )
 
 # Library metadata: category and a one-line description for every built-in effect.
@@ -94,19 +94,19 @@ EFFECT_INFO: Dict[str, Tuple[str, str]] = {
     "Breathing": ("Calm", "Slow fade in and out, like breathing."),
     "Color Wave": ("Flow", "A wave of brightness travels across the zones."),
     "Spectrum Cycle": ("Flow", "Cycles through every hue of the rainbow."),
-    "Bomb Defuse": ("Energetic", "Wires go dark one by one as the timer speeds up. It ends in a calm defuse or a blast."),
-    "Boss Fight": ("Energetic", "A boss health bar: hits chip it down, one of your colours per phase, and some bosses heal."),
+    "Squad Comms": ("Energetic", "Four squadmates on voice chat: each zone glows steadily and lights up when it is talking."),
+    "Shield Up": ("Energetic", "A humming energy shield that stays up. Now and then something hits it, and it charges back."),
     "Prismatic Aurora": ("Nature", "Shimmering northern-lights ribbons that drift around each zone's colour."),
     "Plasma Pulse": ("Flow", "Your colours ripple and shift like plasma."),
     "Cyber Glitch": ("Energetic", "Glitchy strobes and digital snaps."),
     "Cosmic Starlight": ("Calm", "Zones twinkle at random like stars."),
     "Binary Cascade": ("Energetic", "Fast falling data streams."),
     "Solar Flare": ("Nature", "Turbulent flickering flames in the profile's colours, flaring white-hot at the peaks."),
-    "Last Mag": ("Reactive", "Every zone is a magazine. Each key press fires a round; run one dry and it reloads."),
+    "Power Shift": ("Reactive", "A fixed amount of power: press keys and it flows to that zone, the rest drop to a low glow."),
     "Lava Lamp": ("Calm", "Your colours slowly blend into each other like wax in a lava lamp."),
     "Final Circle": ("Energetic", "The storm closes in from both ends until one zone is left. The winner changes every match."),
     "Thunderstorm": ("Nature", "Dim storm clouds in the profile's colours, broken by sudden lightning strikes."),
-    "Detected": ("Energetic", "You sneak past the guards. Suspicion climbs zone by zone, then you slip away or trip the alarm."),
+    "Prestige": ("Calm", "The longer you leave it on, the better it looks. New ranks at 3, 10, 20 and 40 minutes."),
     "Loot Drop": ("Energetic", "A crate spins through the rarity colours and lands on one. Legendary is rare."),
     "Dual Tone": ("Flow", "Zones 1-2 and 3-4 swap colours with a smooth crossfade."),
     "Shockwave": ("Reactive", "Each key press sends a ring of light out from its zone across the keyboard."),
@@ -133,16 +133,16 @@ SEQ_PATTERN = (
 
 # Effects that were merged into a similar one or replaced by a new one. Old profiles that use them keep working.
 RETIRED_EFFECTS: Dict[str, str] = {
-    "Audio Pulse (Ambient)": "Bomb Defuse",
+    "Audio Pulse (Ambient)": "Squad Comms",
     "Ocean Tide": "Prismatic Aurora",
     "Candlelight": "Solar Flare",
     "Rainbow Chase": "Spectrum Cycle",
-    "Comet Trail": "Boss Fight",
-    "Heartbeat": "Bomb Defuse",
-    "Knight Rider Scanner": "Boss Fight",
-    "Reactive Ripple": "Last Mag",
+    "Comet Trail": "Shield Up",
+    "Heartbeat": "Squad Comms",
+    "Knight Rider Scanner": "Shield Up",
+    "Reactive Ripple": "Power Shift",
     "Police Lights": "Final Circle",
-    "Sunrise Drift": "Detected",
+    "Sunrise Drift": "Prestige",
     "Neon Sign": "Loot Drop",
 }
 
@@ -166,28 +166,28 @@ EFFECT_ALIASES: Dict[str, EffectType] = {
     "Emergency Strobe": EffectType.GLITCH,
     "Starfield Twinkle": EffectType.STARLIGHT,
     "Matrix Green": EffectType.CASCADE,
-    "Reactive Typing": EffectType.LAST_MAG,
+    "Reactive Typing": EffectType.POWER_SHIFT,
     "Vanguard Protocol": EffectType.APEX_OVERDRIVE,
     "Apex Protocol": EffectType.APEX_OVERDRIVE,
     "Vanguard": EffectType.APEX_OVERDRIVE,
     "Apex Overdrive": EffectType.APEX_OVERDRIVE,
-    "Audio Pulse (Ambient)": EffectType.BOMB_DEFUSE,
-    "Audio Pulse": EffectType.BOMB_DEFUSE,
+    "Audio Pulse (Ambient)": EffectType.SQUAD_COMMS,
+    "Audio Pulse": EffectType.SQUAD_COMMS,
     "Ocean Tide": EffectType.AURORA,
     "Candlelight": EffectType.SOLAR_FLARE,
     "Rainbow Chase": EffectType.SPECTRUM,
-    "Comet Trail": EffectType.BOSS_FIGHT,
-    "Heartbeat": EffectType.BOMB_DEFUSE,
-    "Knight Rider Scanner": EffectType.BOSS_FIGHT,
-    "Reactive Ripple": EffectType.LAST_MAG,
+    "Comet Trail": EffectType.SHIELD_UP,
+    "Heartbeat": EffectType.SQUAD_COMMS,
+    "Knight Rider Scanner": EffectType.SHIELD_UP,
+    "Reactive Ripple": EffectType.POWER_SHIFT,
     "Police Lights": EffectType.FINAL_CIRCLE,
-    "Sunrise Drift": EffectType.DETECTED,
+    "Sunrise Drift": EffectType.PRESTIGE,
     "Neon Sign": EffectType.LOOT_DROP,
 }
 
 # Effects that need the keyboard watcher running.
 KEY_EFFECTS = frozenset({
-    EffectType.LAST_MAG, EffectType.APEX_OVERDRIVE, EffectType.SHOCKWAVE,
+    EffectType.POWER_SHIFT, EffectType.APEX_OVERDRIVE, EffectType.SHOCKWAVE,
     EffectType.TYPING_HEAT, EffectType.HEATMAP, EffectType.CHAMELEON,
     EffectType.ECLIPSE, EffectType.RIFT, EffectType.DRAGONFIRE, EffectType.TARGET_LOCK,
     EffectType.ECHO,
@@ -316,7 +316,7 @@ CRITICAL_BATTERY_PCT = 20
 # Effects that read the keyboard (see KEY_EFFECTS). The key thread polls only while one of these runs.
 KEY_DRIVEN_EFFECTS = KEY_EFFECTS
 # Effects that are dark/still until a key is pressed: the loop idles once their frame stops changing.
-EVENT_DRIVEN_EFFECTS = (EffectType.LAST_MAG, EffectType.SHOCKWAVE, EffectType.ECHO)
+EVENT_DRIVEN_EFFECTS = (EffectType.SHOCKWAVE, EffectType.ECHO)
 
 # Static colours are re-sent this often so the helper never drifts from them.
 KEEPALIVE_S = 0.6
@@ -465,7 +465,7 @@ class AnimationEngine:
         self._moment_clock: float = 0.0                          # Game Moments: seconds played, at the set speed
         self._moment_last: Optional[float] = None                # None starts a new round
         self._moment_seed: int = random.randrange(1 << 20)       # so every launch plays other rounds
-        self._mags = moments.Magazines()                         # Last Mag: rounds left in each zone
+        self._power_grid = moments.PowerGrid()                   # Power Shift: how the power is shared out
 
         # Keystroke effects: individual presses (not holds) recorded by _register_press
         self._keys_down: set = set()
@@ -663,8 +663,8 @@ class AnimationEngine:
         self._hue_target += 0.06
         if self.effect == EffectType.TARGET_LOCK:
             self._target_press(zone, now)
-        elif self.effect == EffectType.LAST_MAG:
-            self._mags.fire(zone, now, max(0.2, self.speed))
+        elif self.effect == EffectType.POWER_SHIFT:
+            self._power_grid.press(zone)
 
     def _target_press(self, zone: int, now: float):
         """Target Lock: a press in the lit zone is a hit (combo up, new target); any other zone is a miss."""
@@ -775,8 +775,7 @@ class AnimationEngine:
             transitioning = self._is_transitioning(now)
             idle = not transitioning and (
                 self.effect == EffectType.STATIC
-                or (self.effect in EVENT_DRIVEN_EFFECTS and unchanged
-                    and not (self.effect == EffectType.LAST_MAG and self._mags.busy())))
+                or (self.effect in EVENT_DRIVEN_EFFECTS and unchanged))
             if idle:
                 # Nothing is moving: sleep until something changes or the keepalive is due.
                 # Uses no CPU in between, so the processor can stay in deep idle states.
@@ -1114,8 +1113,8 @@ class AnimationEngine:
             lvl = (1.0 if MORSE_UNITS[unit] else 0.06) * bri
             return [(int(r * lvl), int(g * lvl), int(b * lvl)) for (r, g, b) in self.zone_colors]
 
-        elif self.effect in (EffectType.LOOT_DROP, EffectType.FINAL_CIRCLE, EffectType.BOSS_FIGHT,
-                             EffectType.BOMB_DEFUSE, EffectType.DETECTED, EffectType.LAST_MAG):
+        elif self.effect in (EffectType.LOOT_DROP, EffectType.FINAL_CIRCLE, EffectType.SHIELD_UP,
+                             EffectType.SQUAD_COMMS, EffectType.PRESTIGE, EffectType.POWER_SHIFT):
             return self._compute_moment_frame(t, bri)
 
         elif self.effect in (EffectType.CRADLE, EffectType.ORBIT, EffectType.SEQUENCER,
@@ -1131,7 +1130,7 @@ class AnimationEngine:
         return self.zone_colors
 
     def _compute_moment_frame(self, t: float, bri: float) -> List[Tuple[int, int, int]]:
-        """Game Moments (see game_moments.py): each plays rounds, Last Mag reacts to key presses."""
+        """Game Moments (see game_moments.py): two play rounds, the other four stay lit all the time."""
         zc = self.zone_colors
         # Rounds run on their own clock: picking the effect starts a new round, and moving the
         # speed slider changes the pace without jumping to another moment of the round.
@@ -1144,18 +1143,20 @@ class AnimationEngine:
         def split(length):
             return self._moment_seed + int(st // length), st % length
 
-        if self.effect == EffectType.LAST_MAG:
-            cells = self._mags.frame(time.perf_counter(), zc, max(0.2, self.speed))
-        elif self.effect == EffectType.LOOT_DROP:
+        if self.effect == EffectType.LOOT_DROP:
             cells = moments.loot_drop(*split(moments.LOOT_ROUND))
+        elif self.effect == EffectType.FINAL_CIRCLE:
+            cells = moments.final_circle(*split(moments.CIRCLE_ROUND), zc)
+        elif self.effect == EffectType.PRESTIGE:
+            cells = moments.prestige(st, zc)                      # ranks count from when you picked it
+        elif self.effect == EffectType.POWER_SHIFT:
+            now = time.perf_counter()
+            held = [now - pressed < 0.06 for pressed in self._zone_press_times]
+            cells = self._power_grid.frame(now, st, zc, held)
         else:
-            play, length = {
-                EffectType.FINAL_CIRCLE: (moments.final_circle, moments.CIRCLE_ROUND),
-                EffectType.BOSS_FIGHT: (moments.boss_fight, moments.BOSS_ROUND),
-                EffectType.BOMB_DEFUSE: (moments.bomb_defuse, moments.BOMB_ROUND),
-                EffectType.DETECTED: (moments.detected, moments.DETECTED_ROUND),
-            }[self.effect]
-            cells = play(*split(length), zc)
+            play, slot = ((moments.shield_up, moments.SHIELD_SLOT) if self.effect == EffectType.SHIELD_UP
+                          else (moments.squad_comms, moments.COMMS_SLOT))
+            cells = play(st + (self._moment_seed % 5000) * slot, zc)
         frames = []
         for (col, lvl, white) in cells:
             r, g, b = interpolate_rgb(col, (255, 255, 255), white)

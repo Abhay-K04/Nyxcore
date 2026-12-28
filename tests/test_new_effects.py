@@ -1,5 +1,5 @@
 """
-Game Moments (Loot Drop, Final Circle, Boss Fight, Bomb Defuse, Detected, Last Mag) and how saved
+Game Moments (Loot Drop, Final Circle, Shield Up, Prestige, Squad Comms, Power Shift) and how saved
 profiles and settings move to them from the basic effects and profiles they replaced.
 
 Run with: python -m pytest tests
@@ -24,11 +24,11 @@ from nyxcore.effects import game_moments as gm  # noqa: E402
 from nyxcore.profiles import manager as pm  # noqa: E402
 
 ET = eng.EffectType
-ROUNDS = [(ET.LOOT_DROP, 9.0), (ET.FINAL_CIRCLE, 12.0), (ET.BOSS_FIGHT, 14.0),
-          (ET.BOMB_DEFUSE, 13.0), (ET.DETECTED, 14.0)]
+ROUNDS = [(ET.LOOT_DROP, 9.0), (ET.FINAL_CIRCLE, 12.0)]
+ALWAYS_ON = [ET.SHIELD_UP, ET.PRESTIGE, ET.SQUAD_COMMS, ET.POWER_SHIFT]
 MIXED = [(255, 0, 70), (255, 150, 0), (120, 40, 255), (0, 230, 255)]
-REPLACED = {"Heartbeat": "Bomb Defuse", "Knight Rider Scanner": "Boss Fight", "Reactive Ripple": "Last Mag",
-            "Police Lights": "Final Circle", "Sunrise Drift": "Detected", "Neon Sign": "Loot Drop"}
+REPLACED = {"Heartbeat": "Squad Comms", "Knight Rider Scanner": "Shield Up", "Reactive Ripple": "Power Shift",
+            "Police Lights": "Final Circle", "Sunrise Drift": "Prestige", "Neon Sign": "Loot Drop"}
 
 
 def _engine(effect, colours=MIXED):
@@ -73,6 +73,56 @@ def test_rounds_start_and_end_dark(effect, length):
             assert max(max(c) for c in e._compute_raw_frame(t)) <= 14, (effect, k)
 
 
+def _hour(e, monkeypatch):
+    """About 70 minutes of frames, 0.37 s apart, with a burst of typing now and then."""
+    clock = [1000.0]
+    monkeypatch.setattr(eng.time, "perf_counter", lambda: clock[0])
+    for k in range(11400):
+        clock[0] = 1000.0 + k * 0.37
+        if k % 40 < 8:
+            e.trigger_key_press(k // 40 % 4)
+        yield e._compute_raw_frame(k * 0.37)
+
+
+@pytest.mark.parametrize("effect", ALWAYS_ON)
+def test_always_on_effects_never_go_dark_and_never_stand_still(effect, monkeypatch):
+    e = _engine(effect, [(255, 0, 0)] * 4)                         # red: its channel is the level
+    frames = list(_hour(e, monkeypatch))
+    for f in frames:
+        assert all(0 <= v <= 255 for c in f for v in c)
+        assert min(c[0] for c in f) >= 0.35 * 255, f
+    for z in range(4):
+        assert max(f[z][0] for f in frames) - min(f[z][0] for f in frames) > 40
+
+
+def test_prestige_ranks_up_while_it_stays_on():
+    zc = [(255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 0)]
+    assert [gm.prestige_rank(m * 60.0) for m in (0, 2, 3, 10, 20, 40, 600)] == [0, 0, 1, 2, 3, 4, 4]
+    looks = [len({c for c, _, _ in gm.prestige(m * 60.0 + 7.0, zc)}) for m in (1, 3, 10, 20, 40)]
+    assert looks == [1, 2, 3, 4, 4]
+
+
+def test_power_shift_moves_a_fixed_amount_of_power(monkeypatch):
+    clock = [1000.0]
+    monkeypatch.setattr(eng.time, "perf_counter", lambda: clock[0])
+    e = _engine(ET.POWER_SHIFT, [(255, 0, 0)] * 4)
+
+    def run(seconds, press=None):
+        for k in range(int(seconds * 30)):
+            clock[0] += 1 / 30
+            if press is not None and k % 6 == 0:
+                e.trigger_key_press(press)
+            f = e._compute_raw_frame(clock[0] - 1000.0)
+            assert abs(sum(e._power_grid.share) - 4.0) < 1e-6
+        return [c[0] for c in f]
+
+    idle = run(2)
+    busy = run(2, press=0)
+    assert busy[0] > 240 and all(busy[z] < idle[z] and busy[z] >= 0.35 * 255 for z in (1, 2, 3))
+    after = run(8)
+    assert after[0] < 200 and min(after) > 100
+
+
 def test_picking_the_effect_starts_a_round_and_speed_never_jumps():
     e = eng.AnimationEngine(mock.MagicMock())
     e.effect = ET.FINAL_CIRCLE
@@ -92,37 +142,9 @@ def test_every_ending_happens():
     for k in rounds:
         winner, taken = gm.circle_order(k)
         assert sorted(taken + [winner]) == [0, 1, 2, 3]
-        assert gm.boss_hits(k)[-1][1] == 0.0
-    assert 0.5 < sum(map(gm.bomb_defused, rounds)) / 400 < 0.7
-    assert 0.3 < sum(map(gm.detected_caught, rounds)) / 400 < 0.5
-    assert 0.3 < sum(len(gm.boss_hits(k)) == 10 and gm.boss_hits(k)[7][1] > gm.boss_hits(k)[6][1] for k in rounds) / 400 < 0.5
-
-
-def test_last_mag_empties_reloads_and_tops_up(monkeypatch):
-    clock = [1000.0]
-    monkeypatch.setattr(eng.time, "perf_counter", lambda: clock[0])
-    e = _engine(ET.LAST_MAG)
-
-    def level(zone):
-        return max(e._compute_raw_frame(0)[zone])
-
-    full = level(2)
-    assert full > 200 and not e._mags.busy()
-    for _ in range(gm.MAG_SIZE):
-        clock[0] += 0.1
-        e.trigger_key_press(2)
-    assert level(2) > 200 and e._mags.rounds == [12, 12, 0, 12]    # the last muzzle flash
-    clock[0] += 0.39
-    e.trigger_key_press(2)                                         # empty: nothing fires
-    assert level(2) < 40 and e._mags.busy()
-    clock[0] += gm.RELOAD_S
-    assert level(2) > 200 and not e._mags.busy()
-    e.trigger_key_press(0)
-    clock[0] += gm.TOP_UP_S - 0.1
-    assert e._mags.rounds[0] == 11 and e._mags.busy()
-    clock[0] += gm.RELOAD_S + 0.2
-    e._compute_raw_frame(0)
-    assert e._mags.rounds[0] == 12 and not e._mags.busy()
+    heavy = sum(gm.shield_hit(k)[2] for k in rounds) / 400
+    assert 0.1 < heavy < 0.3 and {gm.shield_hit(k)[1] for k in rounds} == {0, 1, 2, 3}
+    assert {gm.comms_speaker(k) for k in rounds} == {-1, 0, 1, 2, 3, gm.COMMS_ALL}
 
 
 def test_old_effect_names_run_the_new_effects():

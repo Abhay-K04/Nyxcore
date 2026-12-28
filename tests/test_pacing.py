@@ -138,7 +138,7 @@ def test_preview_frames_are_capped_and_deduplicated():
 
 def test_reactive_idles_until_a_key_press():
     e, shm, frames = make_engine(AC)
-    e.set_effect(eng.EffectType.LAST_MAG)
+    e.set_effect(eng.EffectType.SHOCKWAVE)
     e.start()
     try:
         time.sleep(0.8)

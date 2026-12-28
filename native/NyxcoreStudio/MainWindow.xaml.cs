@@ -59,7 +59,7 @@ public sealed partial class MainWindow : Window
     private bool _autostart;
     private List<string> _exclusiveEffects = new() { "Apex Overdrive", "Vanguard Protocol", "Eclipse Protocol", "Rift Engine", "Dragonfire", "Target Lock" };
     // Effects that stay dark until a key is pressed (Surprise me skips them); the Library payload sends the current list.
-    private List<string> _eventDrivenEffects = new() { "Echo Chamber", "Last Mag", "Shockwave" };
+    private List<string> _eventDrivenEffects = new() { "Echo Chamber", "Shockwave" };
     private Dictionary<string, string> _exclusiveOwners = new()
     {
         ["Apex Overdrive"] = "Apex Vanguard", ["Eclipse Protocol"] = "Phantom Eclipse", ["Rift Engine"] = "Dimension Rift",
