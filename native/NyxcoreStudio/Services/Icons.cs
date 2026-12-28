@@ -77,13 +77,13 @@ public static class Icons
     public static readonly Dictionary<string, string> Effects = new()
     {
         ["Static"] = "💡", ["Breathing"] = "🫁", ["Color Wave"] = "🌊", ["Spectrum Cycle"] = "🌈", ["Rainbow Cycle"] = "🌈",
-        ["Heartbeat"] = "💓", ["Knight Rider Scanner"] = "🚨", ["Prismatic Aurora"] = "🌌", ["Northern Lights"] = "🌌",
+        ["Last Stand"] = "💓", ["Liquid Metal"] = "🪞", ["Prismatic Aurora"] = "🌌", ["Northern Lights"] = "🌌",
         ["Plasma Pulse"] = "🔮", ["Cyber Glitch"] = "⚡", ["Cosmic Starlight"] = "✨", ["Starlight Twinkle"] = "✨",
         ["Starfield Twinkle"] = "✨", ["Solar Flare"] = "🔥", ["Fire & Embers"] = "🔥", ["Emergency Glitch"] = "🚨",
         ["Emergency Strobe"] = "🚨", ["Binary Cascade"] = "🟢", ["Digital Cascade"] = "🟢", ["Matrix Green"] = "🟢",
-        ["Reactive Ripple"] = "⌨️", ["Reactive Typing"] = "⌨️", ["Apex Overdrive"] = "⚡", ["Eclipse Protocol"] = "🌘",
-        ["Rift Engine"] = "🌀", ["Dragonfire"] = "🐉", ["Target Lock"] = "🎯", ["Lava Lamp"] = "🫧", ["Police Lights"] = "🚓",
-        ["Thunderstorm"] = "⛈️", ["Sunrise Drift"] = "🌅", ["Neon Sign"] = "🔆", ["Dual Tone"] = "🌗", ["Shockwave"] = "📡",
+        ["Ghost Replay"] = "👻", ["Reactive Typing"] = "👻", ["Apex Overdrive"] = "⚡", ["Eclipse Protocol"] = "🌘",
+        ["Rift Engine"] = "🌀", ["Dragonfire"] = "🐉", ["Target Lock"] = "🎯", ["Lava Lamp"] = "🫧", ["Tug of War"] = "🪢",
+        ["Thunderstorm"] = "⛈️", ["Supernova"] = "🌟", ["Data Heist"] = "🔓", ["Dual Tone"] = "🌗", ["Shockwave"] = "📡",
         ["Typing Heat"] = "🌡️", ["Key Heatmap"] = "🗺️", ["Chameleon"] = "🦎", ["Center Burst"] = "💥", ["Morse Code"] = "📶",
         ["Newton's Cradle"] = "🎱", ["Orbit"] = "🪐", ["Beat Sequencer"] = "🥁", ["Charge Up"] = "🔋", ["Echo Chamber"] = "🔁",
     };
@@ -93,9 +93,9 @@ public static class Icons
 
     private static readonly Dictionary<string, string> NewPresetIcons = new()
     {
-        ["retro lava"] = "🫧", ["night patrol"] = "🚓", ["storm chaser"] = "⛈️", ["golden hour"] = "🌅",
-        ["vegas strip"] = "🎰", ["yin & yang"] = "☯️", ["mood ring"] = "💍", ["big bang"] = "💥",
-        ["omen signal"] = "📶", ["royal velvet"] = "👑", ["typewriter"] = "📝", ["sonar ping"] = "📡",
+        ["retro lava"] = "🫧", ["red vs blue"] = "🪢", ["storm chaser"] = "⛈️", ["dying star"] = "🌟",
+        ["cyber heist"] = "🔓", ["yin & yang"] = "☯️", ["chrome phantom"] = "🪞", ["big bang"] = "💥",
+        ["omen signal"] = "📶", ["royal velvet"] = "👑", ["ghost operator"] = "👻", ["clutch moment"] = "💓", ["sonar ping"] = "📡",
         ["speed demon"] = "🏎️", ["daylight"] = "🌤️",
         ["bass drop"] = "🎧", ["phantom eclipse"] = "🌘", ["dimension rift"] = "🌀", ["dragon's breath"] = "🐉", ["zone hunter"] = "🎯",
     };

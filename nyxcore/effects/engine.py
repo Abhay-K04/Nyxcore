@@ -40,22 +40,22 @@ class EffectType(Enum):
     BREATHING = "Breathing"
     COLOR_WAVE = "Color Wave"
     SPECTRUM = "Spectrum Cycle"
-    HEARTBEAT = "Heartbeat"
-    SCANNER = "Knight Rider Scanner"
+    LAST_STAND = "Last Stand"
+    LIQUID_METAL = "Liquid Metal"
     AURORA = "Prismatic Aurora"
     PLASMA = "Plasma Pulse"
     GLITCH = "Cyber Glitch"
     STARLIGHT = "Cosmic Starlight"
     CASCADE = "Binary Cascade"
     SOLAR_FLARE = "Solar Flare"
-    REACTIVE = "Reactive Ripple"
+    GHOST_REPLAY = "Ghost Replay"
     APEX_OVERDRIVE = "Apex Overdrive"  # Exclusive high-octane kinetic combo engine for Apex Vanguard
     # Library effects (added with the Library tab)
     LAVA_LAMP = "Lava Lamp"
-    POLICE = "Police Lights"
+    TUG_OF_WAR = "Tug of War"
     THUNDERSTORM = "Thunderstorm"
-    SUNRISE = "Sunrise Drift"
-    NEON_SIGN = "Neon Sign"
+    SUPERNOVA = "Supernova"
+    DATA_HEIST = "Data Heist"
     DUAL_TONE = "Dual Tone"
     # Keystroke-driven effects (they react to what you type)
     SHOCKWAVE = "Shockwave"
@@ -82,9 +82,9 @@ class EffectType(Enum):
 
 # The original 14 effects shown on the Studio tab (the Library shows every effect).
 STUDIO_EFFECTS: Tuple[str, ...] = (
-    "Static", "Breathing", "Color Wave", "Spectrum Cycle", "Heartbeat", "Knight Rider Scanner",
+    "Static", "Breathing", "Color Wave", "Spectrum Cycle", "Last Stand", "Liquid Metal",
     "Prismatic Aurora", "Plasma Pulse", "Cyber Glitch", "Cosmic Starlight", "Binary Cascade",
-    "Solar Flare", "Shockwave", "Reactive Ripple",
+    "Solar Flare", "Shockwave", "Ghost Replay",
 )
 
 # Library metadata: category and a one-line description for every built-in effect.
@@ -93,20 +93,20 @@ EFFECT_INFO: Dict[str, Tuple[str, str]] = {
     "Breathing": ("Calm", "Slow fade in and out, like breathing."),
     "Color Wave": ("Flow", "A wave of brightness travels across the zones."),
     "Spectrum Cycle": ("Flow", "Cycles through every hue of the rainbow."),
-    "Heartbeat": ("Energetic", "A double pulse, like a heartbeat."),
-    "Knight Rider Scanner": ("Energetic", "A beam sweeps left and right."),
+    "Last Stand": ("Energetic", "A pulse that races faster and faster, flatlines, then surges back to life."),
+    "Liquid Metal": ("Flow", "Heavy chrome highlights roll across your colours and merge when they meet."),
     "Prismatic Aurora": ("Nature", "Shimmering northern-lights ribbons that drift around each zone's colour."),
     "Plasma Pulse": ("Flow", "Your colours ripple and shift like plasma."),
     "Cyber Glitch": ("Energetic", "Glitchy strobes and digital snaps."),
     "Cosmic Starlight": ("Calm", "Zones twinkle at random like stars."),
     "Binary Cascade": ("Energetic", "Fast falling data streams."),
     "Solar Flare": ("Nature", "Turbulent flickering flames in the profile's colours, flaring white-hot at the peaks."),
-    "Reactive Ripple": ("Reactive", "Each zone lights up when you press a key in it."),
+    "Ghost Replay": ("Reactive", "Lights up as you type. Stop, and a ghost replays your last few seconds of rhythm."),
     "Lava Lamp": ("Calm", "Your colours slowly blend into each other like wax in a lava lamp."),
-    "Police Lights": ("Energetic", "Emergency double flashes, left half versus right half, in the profile's colours."),
+    "Tug of War": ("Energetic", "Your left and right colours push the border back and forth until one side wins."),
     "Thunderstorm": ("Nature", "Dim storm clouds in the profile's colours, broken by sudden lightning strikes."),
-    "Sunrise Drift": ("Nature", "Night blue slowly warms to sunrise orange and back."),
-    "Neon Sign": ("Energetic", "Steady neon tubes that buzz and flicker now and then."),
+    "Supernova": ("Nature", "Light collapses into the centre, goes dark, explodes white-hot, then cools like embers."),
+    "Data Heist": ("Energetic", "Zones scramble like a cracked code and lock in one by one, then an access-granted sweep."),
     "Dual Tone": ("Flow", "Zones 1-2 and 3-4 swap colours with a smooth crossfade."),
     "Shockwave": ("Reactive", "Each key press sends a ring of light out from its zone across the keyboard."),
     "Typing Heat": ("Reactive", "The faster you type, the hotter it glows: a dim ember of your colours at rest, white-hot at full speed."),
@@ -130,13 +130,19 @@ SEQ_PATTERN = (
     ((0, 2, 4, 6, 8, 10, 12, 14, 15), 18.0),  # right: hi-hat
 )
 
-# Effects that were merged into a similar one. Old profiles that use them keep working.
+# Effects that were merged into a similar one or replaced by a new one. Old profiles that use them keep working.
 RETIRED_EFFECTS: Dict[str, str] = {
-    "Audio Pulse (Ambient)": "Heartbeat",
+    "Audio Pulse (Ambient)": "Last Stand",
     "Ocean Tide": "Prismatic Aurora",
     "Candlelight": "Solar Flare",
     "Rainbow Chase": "Spectrum Cycle",
-    "Comet Trail": "Knight Rider Scanner",
+    "Comet Trail": "Liquid Metal",
+    "Heartbeat": "Last Stand",
+    "Knight Rider Scanner": "Liquid Metal",
+    "Reactive Ripple": "Ghost Replay",
+    "Police Lights": "Tug of War",
+    "Sunrise Drift": "Supernova",
+    "Neon Sign": "Data Heist",
 }
 
 # Patterns a custom effect can be built from, with descriptions for the Library.
@@ -159,22 +165,28 @@ EFFECT_ALIASES: Dict[str, EffectType] = {
     "Emergency Strobe": EffectType.GLITCH,
     "Starfield Twinkle": EffectType.STARLIGHT,
     "Matrix Green": EffectType.CASCADE,
-    "Reactive Typing": EffectType.REACTIVE,
+    "Reactive Typing": EffectType.GHOST_REPLAY,
     "Vanguard Protocol": EffectType.APEX_OVERDRIVE,
     "Apex Protocol": EffectType.APEX_OVERDRIVE,
     "Vanguard": EffectType.APEX_OVERDRIVE,
     "Apex Overdrive": EffectType.APEX_OVERDRIVE,
-    "Audio Pulse (Ambient)": EffectType.HEARTBEAT,
-    "Audio Pulse": EffectType.HEARTBEAT,
+    "Audio Pulse (Ambient)": EffectType.LAST_STAND,
+    "Audio Pulse": EffectType.LAST_STAND,
     "Ocean Tide": EffectType.AURORA,
     "Candlelight": EffectType.SOLAR_FLARE,
     "Rainbow Chase": EffectType.SPECTRUM,
-    "Comet Trail": EffectType.SCANNER,
+    "Comet Trail": EffectType.LIQUID_METAL,
+    "Heartbeat": EffectType.LAST_STAND,
+    "Knight Rider Scanner": EffectType.LIQUID_METAL,
+    "Reactive Ripple": EffectType.GHOST_REPLAY,
+    "Police Lights": EffectType.TUG_OF_WAR,
+    "Sunrise Drift": EffectType.SUPERNOVA,
+    "Neon Sign": EffectType.DATA_HEIST,
 }
 
 # Effects that need the keyboard watcher running.
 KEY_EFFECTS = frozenset({
-    EffectType.REACTIVE, EffectType.APEX_OVERDRIVE, EffectType.SHOCKWAVE,
+    EffectType.GHOST_REPLAY, EffectType.APEX_OVERDRIVE, EffectType.SHOCKWAVE,
     EffectType.TYPING_HEAT, EffectType.HEATMAP, EffectType.CHAMELEON,
     EffectType.ECLIPSE, EffectType.RIFT, EffectType.DRAGONFIRE, EffectType.TARGET_LOCK,
     EffectType.ECHO,
@@ -208,9 +220,16 @@ TARGET_MISS = (255, 0, 20)
 TARGET_COMBO_TIMEOUT = 4.0      # seconds without a hit before the combo resets
 
 # Effects that draw from their own palette instead of the profile's zone colours.
-# Only the two whose look *is* their palette (a rainbow, a sunrise) keep it; the rest
-# (Aurora, Solar Flare, Police Lights, Thunderstorm, Typing Heat) run on the profile's colours.
-OWN_COLOR_EFFECTS = frozenset({"Spectrum Cycle", "Sunrise Drift"})
+# Only the rainbow, whose look *is* its palette, keeps it; the rest run on the profile's colours.
+OWN_COLOR_EFFECTS = frozenset({"Spectrum Cycle"})
+
+# Ghost Replay: how long after the last key the replay starts, how much of the typing it repeats,
+# and how bright each pass is. Only zones and times are kept, never which keys were pressed.
+GHOST_PAUSE_S = 1.2
+GHOST_WINDOW_S = 6.0
+GHOST_MAX_GAP_S = 0.8
+GHOST_PASSES = (0.85, 0.5, 0.25)
+GHOST_TAIL_S = 0.9
 
 # O-M-E-N in Morse code as on/off units: dot = 1 on, dash = 3 on, 1 off inside a letter,
 # 3 off between letters and 7 off before it repeats.
@@ -251,6 +270,17 @@ def hsv_to_rgb255(h: float, s: float, v: float) -> Tuple[int, int, int]:
 
 def rgb_to_hsv(r: int, g: int, b: int) -> Tuple[float, float, float]:
     return colorsys.rgb_to_hsv(r / 255.0, g / 255.0, b / 255.0)
+
+
+def smoothstep(x: float) -> float:
+    x = max(0.0, min(1.0, x))
+    return x * x * (3.0 - 2.0 * x)
+
+
+def hash01(a: int, b: int = 0) -> float:
+    """A repeatable 0..1 'random' value, so an effect stays a pure function of time."""
+    x = math.sin(a * 127.1 + b * 311.7) * 43758.5453
+    return x - math.floor(x)
 
 
 def vivid(c: Tuple[int, int, int]) -> Tuple[float, float, float]:
@@ -303,7 +333,7 @@ CRITICAL_BATTERY_PCT = 20
 # Effects that read the keyboard (see KEY_EFFECTS). The key thread polls only while one of these runs.
 KEY_DRIVEN_EFFECTS = KEY_EFFECTS
 # Effects that are dark/still until a key is pressed: the loop idles once their frame stops changing.
-EVENT_DRIVEN_EFFECTS = (EffectType.REACTIVE, EffectType.SHOCKWAVE, EffectType.ECHO)
+EVENT_DRIVEN_EFFECTS = (EffectType.GHOST_REPLAY, EffectType.SHOCKWAVE, EffectType.ECHO)
 
 # Static colours are re-sent this often so the helper never drifts from them.
 KEEPALIVE_S = 0.6
@@ -449,7 +479,7 @@ class AnimationEngine:
         self._last_heat_tick: float = time.perf_counter()
         self._flash_until: List[float] = [0.0, 0.0, 0.0, 0.0]
         self._next_flash_tick: float = 0.0
-        self._neon_off_until: List[float] = [0.0, 0.0, 0.0, 0.0]
+        self._ghost_log: List[Tuple[float, int]] = []           # Ghost Replay: (time, zone) of recent presses
 
         # Keystroke effects: individual presses (not holds) recorded by _register_press
         self._keys_down: set = set()
@@ -644,6 +674,12 @@ class AnimationEngine:
         self._hue_target += 0.06
         if self.effect == EffectType.TARGET_LOCK:
             self._target_press(zone, now)
+        elif self.effect == EffectType.GHOST_REPLAY:
+            # Typing again after a pause starts a new recording. Held keys count as still typing.
+            if now - self._last_key_press_time > GHOST_PAUSE_S:
+                self._ghost_log = []
+            self._ghost_log = [(t0, z) for (t0, z) in self._ghost_log[-39:] if now - t0 < GHOST_WINDOW_S]
+            self._ghost_log.append((now, zone))
 
     def _target_press(self, zone: int, now: float):
         """Target Lock: a press in the lit zone is a hit (combo up, new target); any other zone is a miss."""
@@ -754,7 +790,7 @@ class AnimationEngine:
             transitioning = self._is_transitioning(now)
             idle = not transitioning and (
                 self.effect == EffectType.STATIC
-                or (self.effect in EVENT_DRIVEN_EFFECTS and unchanged))
+                or (self.effect in EVENT_DRIVEN_EFFECTS and unchanged and not self._ghost_pending(now)))
             if idle:
                 # Nothing is moving: sleep until something changes or the keepalive is due.
                 # Uses no CPU in between, so the processor can stay in deep idle states.
@@ -838,34 +874,6 @@ class AnimationEngine:
             for i in range(4):
                 hue = (scaled_t * 0.22 + i * 0.14) % 1.0
                 frames.append(hsv_to_rgb255(hue, 1.0, bri))
-            return frames
-
-        # 5. HEARTBEAT: Double-ventricular diastolic/systolic pulse with organic zone propagation
-        elif self.effect == EffectType.HEARTBEAT:
-            period = 1.25
-            frames = []
-            for i in range(4):
-                # Ventricular propagation delay across physical keyboard zones
-                pos = ((scaled_t - i * 0.05) % period) / period
-                pulse = 0.0
-                if 0.0 <= pos < 0.15:
-                    pulse = math.sin(pos / 0.15 * math.pi)
-                elif 0.20 <= pos < 0.35:
-                    pulse = 0.75 * math.sin((pos - 0.20) / 0.15 * math.pi)
-                curve = 0.06 + 0.94 * pulse
-                r, g, b = self.zone_colors[i]
-                frames.append((int(r * curve * bri), int(g * curve * bri), int(b * curve * bri)))
-            return frames
-
-        # 6. KNIGHT RIDER SCANNER: Back-and-forth beam scanning with decay trail
-        elif self.effect == EffectType.SCANNER:
-            pos = (math.sin(scaled_t * 2.8) + 1.0) / 2.0 * 3.0
-            frames = []
-            for i in range(4):
-                dist = abs(i - pos)
-                intensity = max(0.04, 1.0 - (dist * 0.75)) ** 2.2
-                r, g, b = self.zone_colors[i]
-                frames.append((int(r * intensity * bri), int(g * intensity * bri), int(b * intensity * bri)))
             return frames
 
         # 7. PRISMATIC AURORA: Dual-layer drifting sinusoidal waves
@@ -971,28 +979,6 @@ class AnimationEngine:
                 frames.append((int(col[0] * lvl), int(col[1] * lvl), int(col[2] * lvl)))
             return frames
 
-        # 13. AUDIO PULSE (Ambient): Rhythmic acoustic throb modeling bass tempo
-        # 14. REACTIVE RIPPLE: Dynamic typing reactivity where pressing a key illuminates ONLY its zone
-        elif self.effect == EffectType.REACTIVE:
-            now = time.perf_counter()
-            decay_rate = 3.6 * max(0.2, self.speed)
-            max_duration = 1.4 / decay_rate
-            frames = []
-            for i in range(4):
-                dt = now - self._zone_press_times[i]
-                if 0.0 <= dt < max_duration:
-                    flash = math.exp(-dt * decay_rate)
-                    intensity = flash
-                else:
-                    intensity = 0.0
-                r, g, b = self.zone_colors[i]
-                frames.append((
-                    int(r * intensity * bri),
-                    int(g * intensity * bri),
-                    int(b * intensity * bri)
-                ))
-            return frames
-
         # 15. APEX OVERDRIVE: Exclusive high-octane kinetic combo engine for Apex Vanguard
         elif self.effect == EffectType.APEX_OVERDRIVE:
             now = time.perf_counter()
@@ -1092,18 +1078,6 @@ class AnimationEngine:
                 frames.append((int(col[0] * lvl), int(col[1] * lvl), int(col[2] * lvl)))
             return frames
 
-        elif self.effect == EffectType.POLICE:
-            phase = int(scaled_t * 6) % 12
-            left_on = phase in (0, 2)
-            right_on = phase in (6, 8)
-            frames = []
-            for i in range(4):
-                c = vivid(self.zone_colors[i])
-                on = left_on if i < 2 else right_on
-                lvl = (1.0 if on else 0.04) * bri
-                frames.append((int(c[0] * lvl), int(c[1] * lvl), int(c[2] * lvl)))
-            return frames
-
         elif self.effect == EffectType.THUNDERSTORM:
             now = time.perf_counter()
             if now > self._next_flash_tick:
@@ -1121,31 +1095,6 @@ class AnimationEngine:
                     frames.append((int(f[0] * bri), int(f[1] * bri), int(f[2] * bri)))
                 else:
                     frames.append((int(c[0] * cloud * bri), int(c[1] * cloud * bri), int(c[2] * cloud * bri)))
-            return frames
-
-        elif self.effect == EffectType.SUNRISE:
-            frames = []
-            day = (math.sin(scaled_t * 0.25) + 1.0) / 2.0
-            night, dawn, sun = (20, 30, 120), (255, 80, 60), (255, 190, 60)
-            for i in range(4):
-                p = max(0.0, min(1.0, day * 1.3 - i * 0.1))
-                col = interpolate_rgb(night, dawn, min(1.0, p * 2.0))
-                if p > 0.5:
-                    col = interpolate_rgb(dawn, sun, (p - 0.5) * 2.0)
-                frames.append((int(col[0] * bri), int(col[1] * bri), int(col[2] * bri)))
-            return frames
-
-        elif self.effect == EffectType.NEON_SIGN:
-            now = time.perf_counter()
-            if random.random() < 0.02 * max(0.3, self.speed) * self._frame_dt * 30.0:
-                z = random.randint(0, 3)
-                self._neon_off_until[z] = now + random.uniform(0.04, 0.12)
-            frames = []
-            for i in range(4):
-                buzz = 0.9 + 0.1 * math.sin(scaled_t * 50.0 + i)
-                lvl = (0.15 if now < self._neon_off_until[i] else buzz) * bri
-                r, g, b = self.zone_colors[i]
-                frames.append((int(r * lvl), int(g * lvl), int(b * lvl)))
             return frames
 
         elif self.effect == EffectType.DUAL_TONE:
@@ -1179,6 +1128,13 @@ class AnimationEngine:
             lvl = (1.0 if MORSE_UNITS[unit] else 0.06) * bri
             return [(int(r * lvl), int(g * lvl), int(b * lvl)) for (r, g, b) in self.zone_colors]
 
+        elif self.effect in (EffectType.LAST_STAND, EffectType.LIQUID_METAL, EffectType.TUG_OF_WAR,
+                             EffectType.SUPERNOVA, EffectType.DATA_HEIST):
+            return self._compute_story_frame(scaled_t, bri)
+
+        elif self.effect == EffectType.GHOST_REPLAY:
+            return self._compute_ghost_frame(bri)
+
         elif self.effect in (EffectType.CRADLE, EffectType.ORBIT, EffectType.SEQUENCER,
                              EffectType.CHARGE_UP, EffectType.ECHO):
             return self._compute_signature_frame(scaled_t, bri)
@@ -1190,6 +1146,179 @@ class AnimationEngine:
             return self._compute_custom_frame(scaled_t, bri)
 
         return self.zone_colors
+
+    def _compute_story_frame(self, st: float, bri: float) -> List[Tuple[int, int, int]]:
+        """Last Stand, Liquid Metal, Tug of War, Supernova and Data Heist. Pure functions of time.
+        OMEN's helper picks colours up only about 7-8 times a second, so at 1.0x every beat and
+        flash lasts long enough to be seen on the keyboard."""
+        zc = self.zone_colors
+
+        def out(c, lvl, white=0.0):
+            if white > 0.0:
+                c = interpolate_rgb(c, (255, 255, 255), white)
+            lvl = max(0.0, min(1.0, lvl)) * bri
+            return (int(c[0] * lvl), int(c[1] * lvl), int(c[2] * lvl))
+
+        if self.effect == EffectType.LAST_STAND:
+            # 7.5 s of beats speeding up from 0.8 to 2.8 a second, 1.6 s of flatline, then a surge
+            # that bursts out of WASD and settles back to a resting pulse.
+            u = st % 12.0
+            frames = []
+            for i in range(4):
+                lvl, white = 0.08, 0.0
+                if u < 7.5:
+                    beats = 0.8 * u + u * u / 7.5
+                    beat = beats % 1.0
+                    urgency = u / 7.5
+                    hit = beat / 0.12 if beat < 0.12 else math.exp(-(beat - 0.12) * 4.0)
+                    lvl = 0.08 + (0.62 + 0.30 * urgency) * hit
+                    white = 0.30 * urgency * urgency * hit
+                    lvl += (0.08 - lvl) * smoothstep((u - 7.2) / 0.3)
+                elif u >= 9.1:
+                    age = u - 9.1 - i * 0.14                   # WASD first, then outward
+                    if age > 0.0:
+                        lvl = 0.08 + 0.92 * smoothstep(age / 0.1) * (1.0 - smoothstep((age - 0.9) / 1.5))
+                        white = 0.75 * math.exp(-age * 3.5)
+                frames.append(out(zc[i], lvl, white))
+            return frames
+
+        if self.effect == EffectType.LIQUID_METAL:
+            # Two heavy blobs of light slosh at different speeds; where they meet they flare.
+            a = 1.5 + 1.9 * math.sin(st * 0.95 + 0.6 * math.sin(st * 0.41))
+            b = 1.5 + 1.7 * math.sin(st * 0.58 + 2.1 + 0.5 * math.sin(st * 0.33))
+            frames = []
+            for i in range(4):
+                sa = math.exp(-((i - a) ** 2) * 1.5)
+                sb = math.exp(-((i - b) ** 2) * 1.1)
+                shine = min(1.0, sa + 0.55 * sb)
+                # The metal mirrors a little of the next zone's colour as the surface tilts.
+                col = interpolate_rgb(zc[i], zc[(i + 1) % 4], 0.35 * sb)
+                frames.append(out(col, 0.20 + 0.80 * shine, 0.55 * shine ** 2.5))
+            return frames
+
+        if self.effect == EffectType.TUG_OF_WAR:
+            # An 8 s round. The border (in zones, 2.0 is the middle) starts where the last winner
+            # left it, returns to the middle, swings harder and harder, then one side takes it all.
+            k = int(st // 8.0)
+            u = st - k * 8.0
+
+            def goal(n):
+                return 4.8 if hash01(n, 7) < 0.5 else -0.8     # left wins / right wins
+
+            swing = 0.35 + 1.05 * smoothstep(u / 6.0)
+            fight = 2.0 + swing * (0.7 * math.sin(u * 2.1 + 6.0 * hash01(k, 1)) + 0.3 * math.sin(u * 4.3))
+            border = goal(k - 1) + (fight - goal(k - 1)) * smoothstep(u / 1.2)
+            border += (goal(k) - border) * smoothstep((u - 6.0) / 0.6)
+            won = u - 6.6
+            cheer = math.exp(-won * 2.8) if won > 0.0 else 0.0
+            frames = []
+            for i in range(4):
+                left = smoothstep(border - i)                  # 1 = held by the left side
+                # Each side brings both its colours, and every zone gets its own when its side holds it.
+                col = interpolate_rgb(zc[(3, 2, 2, 3)[i]], zc[(0, 1, 1, 0)[i]], left)
+                clash = math.exp(-((i + 0.5 - border) ** 2) * 3.0)
+                frames.append(out(col, 0.62 + 0.38 * max(clash, cheer), max(0.30 * clash, 0.65 * cheer)))
+            return frames
+
+        if self.effect == EffectType.SUPERNOVA:
+            # A 7 s cycle: collapse (0-2.6 s), dark (to 3.1 s), explosion and cooling embers.
+            u = st % 7.0
+
+            def embers(i, age):
+                glow = 0.92 + 0.08 * math.sin(age * 5.0 + i * 2.3)
+                return (0.03 + 0.97 * math.exp(-age * 0.85)) * glow
+
+            frames = []
+            for i in range(4):
+                d = abs(i - 1.5)                                # 0.5 in the middle, 1.5 at the edges
+                delay = 0.18 * (d - 0.5)
+                age = u - 3.1 - delay
+                if age >= 0.0:
+                    rise = smoothstep(age / 0.08)
+                    frames.append(out(zc[i], embers(i, age) * rise, 0.9 * math.exp(-age * 2.6)))
+                    continue
+                gather = smoothstep(u / 1.0)
+                star = smoothstep(2.2 * (1.0 - u / 2.6) + 0.9 - d)   # the edges go out first
+                core = smoothstep(u / 2.4) if d < 1.0 else 0.0
+                lvl = (0.30 + 0.70 * core) * star
+                last = embers(i, 3.9 - delay)                   # continue from the previous embers
+                lvl = last + (lvl - last) * gather
+                frames.append(out(zc[i], lvl * (1.0 - smoothstep((u - 2.5) / 0.2)), 0.35 * core * core))
+            return frames
+
+        # DATA HEIST, an 8 s job: every zone scrambles through your colours, one lock cracks every
+        # 1.2 s in a random order, then a white "access granted" sweep crosses the keyboard twice.
+        k = int(st // 8.0)
+        u = st - k * 8.0
+        order = sorted(range(4), key=lambda z: hash01(k, z + 11))
+        step = st / 0.22
+        n, f = int(step), smoothstep(step - int(step))
+        frames = []
+        for i in range(4):
+            ca, cb = zc[int(hash01(n, i) * 4) % 4], zc[int(hash01(n + 1, i) * 4) % 4]
+            la, lb = 0.12 + 0.40 * hash01(n, i + 20), 0.12 + 0.40 * hash01(n + 1, i + 20)
+            scramble = interpolate_rgb(ca, cb, f)
+            s_lvl = la + (lb - la) * f
+            since = u - 1.2 * (order.index(i) + 1)
+            locked = smoothstep(since / 0.1) * (1.0 - smoothstep((u - 7.5) / 0.5))
+            col = interpolate_rgb(scramble, zc[i], locked)
+            lvl = s_lvl + (0.70 - s_lvl) * locked
+            white = 0.7 * math.exp(-since * 4.0) * locked if since > 0.0 else 0.0
+            if u > 5.4:
+                head = (u - 5.4) * 6.0 - 1.0                    # zones per second
+                sweep = max(math.exp(-((i - head) ** 2) * 0.9), math.exp(-((i - head + 6.0) ** 2) * 0.9))
+                lvl += (1.0 - lvl) * sweep
+                white = max(white, 0.6 * sweep)
+            frames.append(out(col, lvl + (1.0 - lvl) * white, white))
+        return frames
+
+    def _ghost_beats(self) -> Tuple[List[Tuple[float, int]], float]:
+        """The recorded presses as (seconds from the start, zone), and the length of one pass.
+        Long gaps (a held key) are shortened so the ghost never seems to have stopped."""
+        beats: List[Tuple[float, int]] = []
+        at, prev = 0.0, None
+        for (t0, z) in list(self._ghost_log):
+            if prev is not None:
+                at += min(GHOST_MAX_GAP_S, t0 - prev)
+            prev = t0
+            beats.append((at, z))
+        return beats, at + GHOST_TAIL_S
+
+    def _ghost_pending(self, now: float) -> bool:
+        """True while a Ghost Replay is waiting to start or playing: the loop must not idle between
+        its beats, or it would wake up late for the next one."""
+        if self.effect != EffectType.GHOST_REPLAY or not self._ghost_log:
+            return False
+        _, length = self._ghost_beats()
+        total = GHOST_PAUSE_S + length * len(GHOST_PASSES) / max(0.2, self.speed)
+        return now - self._last_key_press_time < total
+
+    def _compute_ghost_frame(self, bri: float) -> List[Tuple[int, int, int]]:
+        """Ghost Replay: pressed zones light up; once you stop, your rhythm plays back three times,
+        paler and fainter each time, then the keyboard goes quiet."""
+        now = time.perf_counter()
+        spd = max(0.2, self.speed)
+        levels = [0.05] * 4
+        ghosts = [0.0] * 4
+        for i in range(4):
+            dt = now - self._zone_press_times[i]
+            if 0.0 <= dt < 1.5:
+                levels[i] = max(levels[i], math.exp(-dt * 3.6))
+        since = now - self._last_key_press_time - GHOST_PAUSE_S
+        if since >= 0.0 and self._ghost_log:
+            beats, length = self._ghost_beats()
+            n, at = divmod(since * spd, length)
+            if n < len(GHOST_PASSES):
+                for (t0, z) in beats:
+                    dt = at - t0
+                    if dt >= 0.0:
+                        ghosts[z] = max(ghosts[z], GHOST_PASSES[int(n)] * math.exp(-dt * 4.5))
+        frames = []
+        for i in range(4):
+            col = interpolate_rgb(self.zone_colors[i], (225, 235, 255), 0.45 if ghosts[i] > levels[i] else 0.0)
+            lvl = max(levels[i], ghosts[i]) * bri
+            frames.append((int(col[0] * lvl), int(col[1] * lvl), int(col[2] * lvl)))
+        return frames
 
     def _compute_signature_frame(self, st: float, bri: float) -> List[Tuple[int, int, int]]:
         """Signature effects: Newton's Cradle, Orbit, Beat Sequencer, Charge Up and Echo Chamber."""
