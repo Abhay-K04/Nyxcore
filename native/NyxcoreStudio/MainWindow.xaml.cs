@@ -57,13 +57,16 @@ public sealed partial class MainWindow : Window
     private string _effectFilter = "";
     private bool _closeToTray = true;
     private bool _autostart;
-    private List<string> _exclusiveEffects = new() { "Apex Overdrive", "Vanguard Protocol", "Eclipse Protocol", "Rift Engine", "Dragonfire", "Target Lock" };
+    private List<string> _exclusiveEffects = new() { "Apex Overdrive", "Vanguard Protocol", "Eclipse Protocol", "Rift Engine", "Dragonfire", "Target Lock",
+        "Solar Duel", "Toxin Strand", "Maelstrom", "Ascension", "Rebirth" };
     // Effects that stay dark until a key is pressed (Surprise me skips them); the Library payload sends the current list.
     private List<string> _eventDrivenEffects = new() { "Echo Chamber", "Shockwave" };
     private Dictionary<string, string> _exclusiveOwners = new()
     {
         ["Apex Overdrive"] = "Apex Vanguard", ["Eclipse Protocol"] = "Phantom Eclipse", ["Rift Engine"] = "Dimension Rift",
         ["Dragonfire"] = "Dragon's Breath", ["Target Lock"] = "Zone Hunter",
+        ["Solar Duel"] = "Twin Suns", ["Toxin Strand"] = "Venom Helix", ["Maelstrom"] = "Leviathan's Wake",
+        ["Ascension"] = "Celestial Throne", ["Rebirth"] = "Phoenix Ascendant",
     };
 
     public MainWindow(ApiClient api, int parentPid)

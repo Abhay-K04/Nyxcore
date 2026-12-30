@@ -68,7 +68,9 @@ def test_only_the_rainbow_keeps_its_own_palette():
 
 
 SIGNATURE = [eng.EffectType.CRADLE, eng.EffectType.ORBIT, eng.EffectType.SEQUENCER,
-             eng.EffectType.CHARGE_UP, eng.EffectType.ECHO]
+             eng.EffectType.CHARGE_UP, eng.EffectType.ECHO,
+             eng.EffectType.SHELL_GAME, eng.EffectType.METRONOMES, eng.EffectType.CHAOS_PENDULUM,
+             eng.EffectType.CROSSTALK, eng.EffectType.POPCORN]
 
 
 def test_signature_effects_are_listed_and_follow_the_profile():

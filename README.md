@@ -100,9 +100,9 @@ py -3.11 main.py --background
 ## Key Features
 
 - **Coexistence Mode**: One-click handover between NYXCORE and manufacturer lighting services with zero process crashes.
-- **30 Procedural Lighting Effects**: Smooth animation routines including wave sweeps, breathing, plasma, lightning, Morse code and more, each one visibly different from the rest. Four react to your typing: *Shockwave* (a ring of light spreads out from the zone you type in), *Typing Heat* (glows hotter the faster you type), *Key Heatmap* (zones you use most glow brightest) and *Chameleon* (every key press shifts your colours around the wheel).
+- **35 Procedural Lighting Effects**: Smooth animation routines including wave sweeps, breathing, plasma, lightning, Morse code and more, each one visibly different from the rest. Four react to your typing: *Shockwave* (a ring of light spreads out from the zone you type in), *Typing Heat* (glows hotter the faster you type), *Key Heatmap* (zones you use most glow brightest) and *Chameleon* (every key press shifts your colours around the wheel).
 - **Showpieces**: four effects stay lit with a different colour on every zone, so you can leave them on: *Neon Core* (electric arcs jump along four neon tubes), *Flip Board* (four tiles that riffle and slam down in new places), *RGB Split* (white light that splits, tears and fans out) and *Ink Drop* (splashes and ripples that push the colours along). *Cold Start* (a supercar waking up) and *Shatter* (a solid colour that bursts and reforms) play out and restart.
-- **5 Signature Effects** (free to use with any profile, in its colours): *Newton's Cradle* (the end zones swing and clack, kicking a flash through the middle), *Orbit* (your colours travel zone to zone around the keyboard), *Beat Sequencer* (a drum-machine pattern with kick, clap, snare and hi-hat on their own zones), *Charge Up* (fills left to right, flashes at full charge, drains) and *Echo Chamber* (each key press echoes back and forth across the keyboard). The *Bass Drop* profile shows off the Beat Sequencer.
+- **10 Signature Effects** (free to use with any profile, in its colours): *Newton's Cradle* (the end zones swing and clack, kicking a flash through the middle), *Orbit* (your colours travel zone to zone around the keyboard), *Beat Sequencer* (a drum-machine pattern with kick, clap, snare and hi-hat on their own zones), *Charge Up* (fills left to right, flashes at full charge, drains) *Echo Chamber* (each key press echoes back and forth across the keyboard), *Shell Game* (your colours shuffle like cups hiding a ball), *Metronomes* (four beats pull each other into step), *Chaos Pendulum* (a double pendulum that never repeats), *Crosstalk* (the zones talk and laugh) and *Popcorn* (pops that throw your colours around). The *Bass Drop* profile shows off the Beat Sequencer.
 - **30 Curated Preset Profiles**: Distinct themes from esports setups to calm pastels (*Apex Vanguard*, *Sakura Blossom*, *Cyberpunk 2077*, *White Hot*, *Sonar Ping*, *Speed Demon*, *Supercar*, *Midnight Ink*, and more). Look-alike presets were removed; old profiles that used a merged or replaced effect switch to the closest one automatically.
 - **Recent First**: The Studio tab shows your 14 most recently used effects and 20 most recently used profiles (starting from the classics). Its search boxes search the whole Library.
 - **Swap a profile's effect**: With a profile loaded, pick any effect on Studio or in the Library. The profile's colours, speed and brightness are kept, and the Library lets you save the change to your profile, save it as a new one, or revert.
@@ -133,7 +133,7 @@ Through hardware-level reverse engineering of the motherboard LED bus, the 4 lig
 
 ## Exclusive Profiles
 
-Five built-in profiles run a signature effect with its own colours that you can't pick anywhere else. These effects don't appear in the effect lists, the Library's effects, the profile editor or the randomizer. Find them under **Library → Profiles → Exclusive**, or in the tray menu's **Exclusive** submenu.
+Ten built-in profiles run a signature effect with its own colours that you can't pick anywhere else. These effects don't appear in the effect lists, the Library's effects, the profile editor or the randomizer. Find them under **Library → Profiles → Exclusive**, or in the tray menu's **Exclusive** submenu.
 
 | Profile | Effect | What it does |
 | --- | --- | --- |
@@ -142,6 +142,11 @@ Five built-in profiles run a signature effect with its own colours that you can'
 | Dimension Rift | Rift Engine | Teal and infrared dimensions interfere across the zones. Every 5 seconds the rift collapses to violet-white and reopens with the dimensions swapped. A key press tears its zone open between both worlds. |
 | Dragon's Breath | Dragonfire | The dragon breathes in (a jade ember glow builds) and out (a gold-white flame front sweeps from WASD to the arrow keys). Key presses throw gold sparks. |
 | Zone Hunter | Target Lock | A typing game across the four zones. One zone locks on as the target and pulses. Type a key in it to score: it bursts, the target jumps elsewhere, and your combo climbs from cyan to green, violet, gold and then rainbow. A key in the wrong zone flashes red and resets the combo, and so does waiting more than 4 s between hits. |
+| Twin Suns | Solar Duel | An orange and a blue sun swing at each other, clash in the middle in a white flash and send a pink shockwave to both sides. Key presses throw solar flares, and typing speeds up the duel. |
+| Venom Helix | Toxin Strand | Acid lime and hot pink strands wind over deep purple, and WASD always shows the opposite strand to the keys around it. Every 6 seconds a toxic flash makes them trade places. A key press mutates its zone. |
+| Leviathan's Wake | Maelstrom | The sea drains away, a red eye opens in WASD and blinks, then a wall of foam crashes in from the right. Key presses throw up spray, and typing brings it back sooner. |
+| Celestial Throne | Ascension | Gold closes in from both sides of a royal blue keyboard and the crown in WASD ignites, then blue rolls back out. Key presses raise pillars of gold. |
+| Phoenix Ascendant | Rebirth | Wings of fire beat out from the middle. Typing evolves the flames from scarlet to golden, azure and ultraviolet. Stop, and they slowly return to scarlet. |
 
 ## Exclusive Signature Mode: Apex Overdrive
 
