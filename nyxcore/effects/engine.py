@@ -18,7 +18,9 @@ from typing import Callable, Dict, List, Optional, Tuple
 from ..hardware import realtime
 from ..hardware.power import PowerMonitor, PowerStatus
 from ..hardware.shared_memory import SharedMemoryLighting
+from . import exclusives, signature
 from . import showpieces as show
+from .live import LiveEffect
 
 # Python 3.11+ sleeps on a high-resolution waitable timer on Windows, so frame pacing
 # is precise without raising the system timer resolution (which keeps the CPU waking
@@ -72,11 +74,21 @@ class EffectType(Enum):
     SEQUENCER = "Beat Sequencer"
     CHARGE_UP = "Charge Up"
     ECHO = "Echo Chamber"
+    SHELL_GAME = "Shell Game"
+    METRONOMES = "Metronomes"
+    CHAOS_PENDULUM = "Chaos Pendulum"
+    CROSSTALK = "Crosstalk"
+    POPCORN = "Popcorn"
     # Exclusive signature effects: each belongs to one built-in profile and is never listed on its own
     ECLIPSE = "Eclipse Protocol"
     RIFT = "Rift Engine"
     DRAGONFIRE = "Dragonfire"
     TARGET_LOCK = "Target Lock"
+    SOLAR_DUEL = "Solar Duel"
+    TOXIN_STRAND = "Toxin Strand"
+    MAELSTROM = "Maelstrom"
+    ASCENSION = "Ascension"
+    REBIRTH = "Rebirth"
     # A user-made effect from the Library; its definition lives in AnimationEngine.custom_effect
     CUSTOM = "Custom"
 
@@ -120,8 +132,13 @@ EFFECT_INFO: Dict[str, Tuple[str, str]] = {
     "Beat Sequencer": ("Signature", "A drum-machine pattern: kick, clap, snare and hi-hat each play on their own zone."),
     "Charge Up": ("Signature", "Energy fills the keyboard left to right, flashes at full charge, then drains away."),
     "Echo Chamber": ("Signature", "Every key press rings out and echoes back and forth across the keyboard, fading each time."),
+    "Shell Game": ("Signature", "One zone hides the ball, then your colours trade places like cups, faster and faster. Can you follow it?"),
+    "Metronomes": ("Signature", "Four metronomes tick against each other, pull each other into step, flash as one and fall apart again."),
+    "Chaos Pendulum": ("Signature", "Light swings on the tip of a double pendulum. Real physics, so its path never repeats."),
+    "Crosstalk": ("Signature", "Your zones talk: they take turns, interrupt each other and burst out laughing."),
+    "Popcorn": ("Signature", "One pop, then another, then a wild rush that throws your colours into new places."),
 }
-SIGNATURE_EFFECTS = frozenset({"Newton's Cradle", "Orbit", "Beat Sequencer", "Charge Up", "Echo Chamber"})
+SIGNATURE_EFFECTS = frozenset(name for name, (category, _) in EFFECT_INFO.items() if category == "Signature")
 
 # Beat Sequencer: a 16-step bar. Zone -> steps it plays on, and how fast its hit decays.
 SEQ_PATTERN = (
@@ -191,6 +208,7 @@ KEY_EFFECTS = frozenset({
     EffectType.TYPING_HEAT, EffectType.HEATMAP, EffectType.CHAMELEON,
     EffectType.ECLIPSE, EffectType.RIFT, EffectType.DRAGONFIRE, EffectType.TARGET_LOCK,
     EffectType.ECHO,
+    EffectType.SOLAR_DUEL, EffectType.TOXIN_STRAND, EffectType.MAELSTROM, EffectType.ASCENSION, EffectType.REBIRTH,
 })
 
 # Exclusive effects and the one profile each belongs to. They stay out of the effect lists,
@@ -201,8 +219,27 @@ EXCLUSIVE_EFFECTS: Dict[EffectType, str] = {
     EffectType.RIFT: "Dimension Rift",
     EffectType.DRAGONFIRE: "Dragon's Breath",
     EffectType.TARGET_LOCK: "Zone Hunter",
+    EffectType.SOLAR_DUEL: "Twin Suns",
+    EffectType.TOXIN_STRAND: "Venom Helix",
+    EffectType.MAELSTROM: "Leviathan's Wake",
+    EffectType.ASCENSION: "Celestial Throne",
+    EffectType.REBIRTH: "Phoenix Ascendant",
 }
 EXCLUSIVE_EFFECT_NAMES = frozenset(e.value for e in EXCLUSIVE_EFFECTS)
+
+# Effects that are objects with their own clock and state (see live.py).
+LIVE_EFFECTS = {
+    EffectType.SHELL_GAME: signature.ShellGame,
+    EffectType.METRONOMES: signature.Metronomes,
+    EffectType.CHAOS_PENDULUM: signature.ChaosPendulum,
+    EffectType.CROSSTALK: signature.Crosstalk,
+    EffectType.POPCORN: signature.Popcorn,
+    EffectType.SOLAR_DUEL: exclusives.SolarDuel,
+    EffectType.TOXIN_STRAND: exclusives.ToxinStrand,
+    EffectType.MAELSTROM: exclusives.Maelstrom,
+    EffectType.ASCENSION: exclusives.Ascension,
+    EffectType.REBIRTH: exclusives.Rebirth,
+}
 
 # Signature palettes used only by the exclusive effects.
 ECLIPSE_UMBRA = (22, 0, 54)
@@ -482,6 +519,9 @@ class AnimationEngine:
         self._tl_hit: Tuple[float, int] = (-10.0, 0)
         self._tl_miss: Tuple[float, int] = (-10.0, 0)
 
+        # The running effect from LIVE_EFFECTS, if any
+        self._live: Optional[LiveEffect] = None
+
         # Definition of the active custom effect: {"name", "pattern", "colors": [(r, g, b), ...]}
         self.custom_effect: Optional[dict] = None
 
@@ -495,6 +535,8 @@ class AnimationEngine:
         if value != self._effect:
             self._show_last = None
             self._show_seed = random.randrange(5000)
+            make = LIVE_EFFECTS.get(value)
+            self._live = make(random.randrange(5000)) if make else None
         self._effect = value
         self._wake.set()
 
@@ -661,6 +703,9 @@ class AnimationEngine:
         self._hue_target += 0.06
         if self.effect == EffectType.TARGET_LOCK:
             self._target_press(zone, now)
+        live = self._live
+        if live:
+            live.press(zone)
 
     def _target_press(self, zone: int, now: float):
         """Target Lock: a press in the lit zone is a hit (combo up, new target); any other zone is a miss."""
@@ -1120,6 +1165,10 @@ class AnimationEngine:
         elif self.effect in (EffectType.ECLIPSE, EffectType.RIFT, EffectType.DRAGONFIRE, EffectType.TARGET_LOCK):
             return self._compute_exclusive_frame(scaled_t, bri)
 
+        elif self._live:
+            self._live.zc = self.zone_colors
+            return self._light(self._live.frame(time.perf_counter(), self.speed), bri)
+
         elif self.effect == EffectType.CUSTOM:
             return self._compute_custom_frame(scaled_t, bri)
 
@@ -1148,6 +1197,11 @@ class AnimationEngine:
             cells = play(self._show_seed + int(st // slot), st % slot, zc)
         else:
             cells = play(st + self._show_seed * slot, zc)
+        return self._light(cells, bri)
+
+    @staticmethod
+    def _light(cells, bri: float) -> List[Tuple[int, int, int]]:
+        """Turn (colour, level, white) cells into the RGB to send."""
         frames = []
         for (col, lvl, white) in cells:
             r, g, b = interpolate_rgb(col, (255, 255, 255), white)

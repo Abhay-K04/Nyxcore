@@ -86,6 +86,8 @@ public static class Icons
         ["Thunderstorm"] = "⛈️", ["Ink Drop"] = "💧", ["Cold Start"] = "🏎️", ["Dual Tone"] = "🌗", ["Shockwave"] = "📡",
         ["Typing Heat"] = "🌡️", ["Key Heatmap"] = "🗺️", ["Chameleon"] = "🦎", ["Center Burst"] = "💥", ["Morse Code"] = "📶",
         ["Newton's Cradle"] = "🎱", ["Orbit"] = "🪐", ["Beat Sequencer"] = "🥁", ["Charge Up"] = "🔋", ["Echo Chamber"] = "🔁",
+        ["Shell Game"] = "🥤", ["Metronomes"] = "⏱️", ["Chaos Pendulum"] = "🪝", ["Crosstalk"] = "💬", ["Popcorn"] = "🍿",
+        ["Solar Duel"] = "☀️", ["Toxin Strand"] = "🧬", ["Maelstrom"] = "🌊", ["Ascension"] = "👑", ["Rebirth"] = "🔥",
     };
 
     public static string Effect(string name, bool custom = false) =>
@@ -98,6 +100,7 @@ public static class Icons
         ["omen signal"] = "📶", ["royal velvet"] = "👑", ["white hot"] = "🔥", ["showtime"] = "🎴", ["sonar ping"] = "📡",
         ["speed demon"] = "🏎️", ["daylight"] = "🌤️",
         ["bass drop"] = "🎧", ["phantom eclipse"] = "🌘", ["dimension rift"] = "🌀", ["dragon's breath"] = "🐉", ["zone hunter"] = "🎯",
+        ["twin suns"] = "☀️", ["venom helix"] = "🧬", ["leviathan's wake"] = "🌊", ["celestial throne"] = "👑", ["phoenix ascendant"] = "🔥",
     };
 
     private static readonly (string[] Keys, string Icon)[] ProfileRules =

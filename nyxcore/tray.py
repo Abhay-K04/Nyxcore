@@ -82,7 +82,8 @@ class OmenSystemTray:
         ]
         exclusive_items = [
             pystray.MenuItem(name, make_preset_handler(name))
-            for name in ("Apex Vanguard", "Phantom Eclipse", "Dimension Rift", "Dragon's Breath", "Zone Hunter")
+            for name in ("Apex Vanguard", "Phantom Eclipse", "Dimension Rift", "Dragon's Breath", "Zone Hunter",
+                         "Twin Suns", "Venom Helix", "Leviathan's Wake", "Celestial Throne", "Phoenix Ascendant")
         ]
 
         menu = pystray.Menu(

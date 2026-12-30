@@ -129,7 +129,7 @@ def test_old_effect_names_run_the_new_effects():
         assert eng.parse_effect_type(old).value == new
         assert new in eng.EFFECT_INFO and old not in eng.EFFECT_INFO
     listed = {e.value for e in ET} - eng.EXCLUSIVE_EFFECT_NAMES - {"Custom"}
-    assert listed == set(eng.EFFECT_INFO) and len(listed) == 30
+    assert listed == set(eng.EFFECT_INFO) and len(listed) == 35
     assert set(eng.STUDIO_EFFECTS) <= listed
     assert set(eng.RETIRED_EFFECTS.values()) <= listed    # nothing points at a removed effect
 
@@ -137,7 +137,7 @@ def test_old_effect_names_run_the_new_effects():
 def test_builtin_profiles_use_real_effects():
     presets = pm.DEFAULT_PRESETS + pm.LIBRARY_PRESETS
     names = [p.name for p in presets]
-    assert len(names) == len(set(names)) == 35
+    assert len(names) == len(set(names)) == 40
     for p in presets:
         assert eng.parse_effect_type(p.effect).value == p.effect, p.name
 

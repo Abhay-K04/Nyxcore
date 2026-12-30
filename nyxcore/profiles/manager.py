@@ -273,6 +273,16 @@ EXCLUSIVE_PRESETS: List[Profile] = [
             [(6, 34, 20), (0, 255, 110), (255, 190, 0), (255, 255, 230)]),
     Profile("Zone Hunter", "Target Lock", 1.0, 1.0,
             [(0, 200, 255), (0, 255, 120), (170, 0, 255), (255, 190, 0)]),
+    Profile("Twin Suns", "Solar Duel", 1.0, 1.0,
+            [(255, 160, 0), (255, 80, 0), (255, 40, 170), (0, 85, 255)]),
+    Profile("Venom Helix", "Toxin Strand", 1.0, 1.0,
+            [(255, 0, 150), (120, 255, 0), (60, 0, 150), (120, 255, 0)]),
+    Profile("Leviathan's Wake", "Maelstrom", 1.0, 1.0,
+            [(255, 0, 25), (0, 120, 255), (0, 190, 200), (190, 250, 255)]),
+    Profile("Celestial Throne", "Ascension", 1.0, 1.0,
+            [(255, 235, 190), (255, 140, 0), (20, 10, 255), (255, 140, 0)]),
+    Profile("Phoenix Ascendant", "Rebirth", 1.0, 1.0,
+            [(255, 185, 25), (255, 42, 0), (0, 105, 255), (200, 0, 255)]),
 ]
 LIBRARY_PRESETS = LIBRARY_PRESETS + EXCLUSIVE_PRESETS
 # Every profile that owns an exclusive effect (Apex Vanguard included).
@@ -361,6 +371,8 @@ class ProfileManager:
                 # Exclusive presets always run their own signature effect and colours.
                 existing = self.load_profile(preset.name)
                 if existing and (existing.effect != preset.effect or existing.zone_colors != preset.zone_colors):
+                    if existing.effect != preset.effect:
+                        self._keep_as_yours(existing)
                     self.save_profile(preset)
 
         # 3. Your own profiles on a merged-away effect move to the effect it was merged into.
@@ -369,6 +381,15 @@ class ProfileManager:
             if prof and prof.effect in RETIRED_EFFECTS:
                 prof.effect = RETIRED_EFFECTS[prof.effect]
                 self.save_profile(prof)
+
+    def _keep_as_yours(self, prof: Profile):
+        """A profile you made has the name of a new exclusive one: keep yours under a free name."""
+        base, n = f"{prof.name} (mine)", 1
+        name = base
+        while self.load_profile(name):
+            n += 1
+            name = f"{base} {n}"
+        self.save_profile(Profile(name, prof.effect, prof.speed, prof.brightness, prof.zone_colors))
 
     def replacement_for(self, name: str) -> Optional[Profile]:
         """The new built-in for a replaced one that no longer exists, or None."""
